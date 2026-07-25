@@ -33,6 +33,7 @@
     "build:v5": "node tools/build-version.mjs v5",
     "build:android": "node tools/build-version.mjs android-v2",
     "build:android:v4": "node tools/build-version.mjs android-v4",
+    "build:android:v5": "node tools/build-version.mjs android-v5",
     "prepare:ocr": "node tools/prepare-ocr.mjs",
     "prepare:v4-fonts": "node tools/extract-v4-modernui-fonts.mjs",
     "package:win": "node tools/package-win.mjs",
@@ -43,6 +44,8 @@
     "package:android": "node tools/package-android.mjs",
     "package:android:v2:debug": "node tools/package-android.mjs",
     "package:android:v4:debug": "node tools/package-android-v4.mjs debug",
+    "package:android:v5:release": "node tools/package-android-v5.mjs",
+    "verify:android:v5:source": "node tools/verify-android-v5-source.mjs",
     "test": "vitest run",
     "preview": "vite preview --host 127.0.0.1"
   },

@@ -3,7 +3,7 @@ import { request } from "node:http";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const packageDir = resolve(process.argv[2] ?? "release/travel-hunter-accessory-tool-v5-win-rc1");
+const packageDir = resolve(process.argv[2] ?? "release/travel-hunter-accessory-tool-v5-win");
 const nodeExe = join(packageDir, "runtime", "node.exe");
 const child = spawn(nodeExe, [join(packageDir, "server.mjs")], {
   cwd: packageDir,

@@ -6,28 +6,30 @@
 
 ## Windows
 
-- 页面与 OCR 资源由只监听 `127.0.0.1` 的包内本机服务提供。
-- 本机服务校验 Host 与同源写请求，不提供 CORS。
-- v5 使用 CSP 限制脚本、图片、Worker、WASM 和网络连接来源，并返回 `nosniff`、`no-referrer` 与 Permissions-Policy 等安全响应头。
-- v5 已确认饰品只写入工具目录的 `data/accessories-v5.json`，不读取或迁移 v4 数据。
-- v5 仅接受 `data:image/png;base64,...` 形式且标记为 `tooltip-crop` 的裁剪图；`http:`、`https:`、`file:`、`javascript:` 及其他图片地址会被拒绝或移除。
+- 页面和 OCR 资源由只监听 `127.0.0.1` 的包内本地服务提供。
+- 本地服务校验 Host 和同源写请求，不提供 CORS。
+- v5 使用 CSP 限制脚本、图片、Worker、WASM 和网络连接来源，并返回 `nosniff`、`no-referrer` 和 Permissions-Policy 等安全响应头。
+- 已确认饰品只写入工具目录的 `data/accessories-v5.json`，不读取或迁移 v4 数据。
+- 只接受标记为 `tooltip-crop` 的 `data:image/png;base64,...` 图片；外部 URL 和其他图片类型会被拒绝或移除。
+
+## Android
+
+- v5 不申请联网、相机、麦克风、位置或媒体读取权限。
+- 页面、OCR Worker、WASM、语言数据和计算逻辑均随 APK 分发并在设备本地运行。
+- 已确认饰品保存到应用私有数据目录的 `accessories-v5.json`，使用与 Windows v5 相同的 schema 和图片校验规则。
+- WebView 调试在正式 APK 中关闭。
+- Android Manifest 的备份设置继承 v4，不由本项目修改。操作系统及用户自行启用的系统备份行为由用户设备设置决定，不属于工具主动通信。
 
 ## Screenshot Handling in v5
 
-- 上传的完整截图只用于当前 OCR 复核，在页面内存中临时保留。
-- 工具从饰品名称和强化等级开始，保存到最后一条词条结束的原色 tooltip 区域。
-- 背包、角色、聊天、坐标和其他游戏画面不应进入持久化文件。
-- 找不到可靠裁剪边界时，工具会标明失败。玩家可以重新截图，或选择仅保存已复核词条；工具不会回退保存完整原图。
-- 清空全部饰品需要二次确认，确认后立即把 v5 数据文件写为空库。
-
-## Android and System Backup
-
-当前 v5 不包含 Android 版本，也不修改 v4 Android 工程。现有 Android 发行包不申请联网、相机、麦克风、位置或媒体读取权限。
-
-操作系统、浏览器及用户自行启用的系统备份行为由用户设备设置决定，不属于工具主动通信。本项目不修改或干预用户的 Android 备份设置。
+- 上传的完整截图仅用于当前 OCR 复核，并临时保留在页面内存。
+- 持久化图片从饰品名称和强化等级开始，到最后一条词条结束。
+- 背包、角色、聊天、坐标和其他游戏画面不会写入饰品库。
+- 无法找到可靠裁剪边界时，工具会标明失败；玩家可以重新截图或选择仅保存已复核词条，不会静默保存完整原图。
+- 清空全部饰品需要二次确认，并立即把对应平台的 v5 数据文件写为空库。
 
 ## Source Builds
 
-从源码首次构建可能联网下载 npm 包、Tesseract 语言数据等公开依赖。玩家发行包内置运行资源，正常使用不需要联网。
+源码构建过程可能联网下载 npm 包、Android/Gradle 工具和 Tesseract 语言数据等公开依赖。玩家发行包包含运行所需资源，正常使用不需要联网。
 
 本项目与 simMC、Mojang Studios、Microsoft 或 ModernUI 项目无官方关联。

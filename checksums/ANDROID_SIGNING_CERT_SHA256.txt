@@ -1,0 +1,7 @@
+Package: com.travelhunter.accessorytool
+First production-signed release: v5
+Certificate subject: CN=MurphyPotato, OU=simMC Tool Set, O=MurphyPotato, L=Hong Kong, ST=Hong Kong, C=HK
+Certificate SHA-256: AF:06:F9:56:4B:3E:EE:69:79:C8:EF:22:BE:79:D2:AB:B0:8D:1B:F6:8D:39:3B:2E:FD:A6:11:04:20:DA:FD:55
+Public key: RSA 4096-bit
+
+Future production Android releases must use this certificate to support in-place upgrades from v5.

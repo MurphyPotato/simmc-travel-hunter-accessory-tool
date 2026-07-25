@@ -1,5 +1,24 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const nativeState = vi.hoisted(() => ({ enabled: false }));
+const filesystem = vi.hoisted(() => ({
+  readFile: vi.fn(),
+  writeFile: vi.fn(),
+}));
+
+vi.mock("@capacitor/core", () => ({
+  Capacitor: {
+    isNativePlatform: () => nativeState.enabled,
+  },
+}));
+
+vi.mock("@capacitor/filesystem", () => ({
+  Directory: { Data: "DATA" },
+  Encoding: { UTF8: "utf8" },
+  Filesystem: filesystem,
+}));
 import {
+  accessoryStorageLocationV5,
   isSafeTooltipPngDataUrl,
   loadAccessoryPoolV5,
   sanitizeAccessoriesV5,
@@ -10,6 +29,12 @@ const png = "data:image/png;base64,iVBORw0KGgo=";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  nativeState.enabled = false;
+  filesystem.readFile.mockReset();
+  filesystem.writeFile.mockReset();
 });
 
 describe("v5 accessory storage", () => {
@@ -79,5 +104,49 @@ describe("v5 accessory storage", () => {
     const body = JSON.parse(request[1].body);
     expect(body.schema).toBe("travel-hunter-accessory-tool:v5/accessories");
     expect(body.accessories).toEqual([]);
+  });
+
+  it("treats a missing native v5 file as an empty pool", async () => {
+    nativeState.enabled = true;
+    filesystem.readFile.mockRejectedValue({ code: "OS-PLUG-FILE-0008", message: "File does not exist" });
+
+    await expect(loadAccessoryPoolV5()).resolves.toEqual({ ok: true, accessories: [] });
+    expect(accessoryStorageLocationV5()).toBe("手机应用数据目录 accessories-v5.json");
+  });
+
+  it("writes only sanitized tooltip crops to the native v5 file", async () => {
+    nativeState.enabled = true;
+    filesystem.writeFile.mockResolvedValue({ uri: "file:///data/accessories-v5.json" });
+
+    const result = await saveAccessoryPoolV5([{
+      id: "native-crop",
+      slot: "mainRing",
+      quality: "divine",
+      level: 8,
+      affixes: [],
+      source: "ocr",
+      imageUrl: png,
+      imageKind: "tooltip-crop",
+    }, {
+      id: "native-remote",
+      slot: "subRing",
+      quality: "fine",
+      level: 5,
+      affixes: [],
+      source: "ocr",
+      imageUrl: "https://example.com/private.png",
+      imageKind: "tooltip-crop",
+    }]);
+
+    expect(result.ok).toBe(true);
+    expect(filesystem.writeFile).toHaveBeenCalledWith(expect.objectContaining({
+      path: "accessories-v5.json",
+      directory: "DATA",
+      encoding: "utf8",
+    }));
+    const payload = JSON.parse(filesystem.writeFile.mock.calls[0][0].data);
+    expect(payload.schema).toBe("travel-hunter-accessory-tool:v5/accessories");
+    expect(payload.accessories[0]).toMatchObject({ imageUrl: png, imageKind: "tooltip-crop" });
+    expect(payload.accessories[1].imageUrl).toBeUndefined();
   });
 });

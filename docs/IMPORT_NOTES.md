@@ -4,11 +4,11 @@ Imported from the local workspace on 2026-07-18.
 
 Included:
 
-- React/TypeScript source for v1, v2, v3-old, v3 and v4
+- React/TypeScript source for v1, v2, v3-old, v3, v4 and v5
 - OCR decision logic, generated compatibility templates and unit tests
 - Windows build/package scripts
-- Legacy Android v2 project and isolated Android v4 Capacitor project
-- Empty v3/v4 data-store templates
+- Legacy Android v2 project and isolated Android v4/v5 Capacitor projects
+- Empty v3/v4/v5 data-store templates
 
 Excluded:
 

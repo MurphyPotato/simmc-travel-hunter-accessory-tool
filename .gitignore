@@ -41,3 +41,6 @@ android-capacitor-*/app/src/main/res/xml/config.xml
 *.jar
 *.iml
 *.hprof
+*.jks
+*.keystore
+*signing*.properties

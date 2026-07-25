@@ -31,9 +31,7 @@ for (const version of versions) {
 }
 
 for (const version of versions) {
-  const packageName = version === "v5"
-    ? "travel-hunter-accessory-tool-v5-win-rc1"
-    : `travel-hunter-accessory-tool-${version}-win`;
+  const packageName = `travel-hunter-accessory-tool-${version}-win`;
   const packageDir = join(releaseRoot, packageName);
   rmSync(packageDir, { recursive: true, force: true });
   mkdirSync(packageDir, { recursive: true });
@@ -145,6 +143,7 @@ pause >nul
 }
 
 function readmeSource(version) {
+  if (version === "v5") return v5ReadmeSource();
   const tutorialLine =
     version === "v2"
       ? "v2 首次打开会自动弹出教程，之后可点击右上角“教程”按钮重复观看。"
@@ -187,6 +186,28 @@ ${tutorialLine}
 - OCR 识别资源已经包含在包内，不需要玩家安装 Node 或 npm。
 ${extraLines.trimEnd()}
 - 如果浏览器没有自动打开，请看启动窗口里显示的 http://127.0.0.1:端口 地址，手动复制到浏览器打开。
+`;
+}
+
+function v5ReadmeSource() {
+  return `旅行猎手饰品对比工具 v5
+
+使用方法：
+1. 解压整个文件夹，不要直接在压缩软件中运行。
+2. 双击“启动工具.bat”。
+3. 浏览器会自动打开工具页面；使用期间请保持启动窗口开启。
+4. 上传或粘贴饰品截图，核对 OCR 结果后确认入库。
+5. 点击“计算并替换”，切换查看剑套和弓套。
+
+数据与隐私：
+- 已确认饰品保存在本工具目录 data/accessories-v5.json。
+- v5 与 v4 数据隔离，不会读取或迁移旧饰品库。
+- 确认入库后只保存饰品名称至最后一条词条的原色 PNG tooltip 裁剪，不保存完整游戏截图。
+- 工具运行时不收集或上传个人信息、截图、配装数据或设备标识。
+- Windows 仅使用 127.0.0.1 本机服务，不主动连接非本地服务器。
+- OCR 运行文件已经包含在发行包中，玩家无需安装 Node.js、npm 或开发环境。
+
+如果浏览器没有自动打开，请将启动窗口显示的 http://127.0.0.1:端口 地址复制到浏览器。
 `;
 }
 

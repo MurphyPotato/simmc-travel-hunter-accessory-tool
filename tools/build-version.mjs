@@ -15,12 +15,13 @@ const targets = {
   v5: { appVersion: "v5", relativeAssets: false },
   "android-v2": { appVersion: "android-v2", relativeAssets: true },
   "android-v4": { appVersion: "v4", relativeAssets: true },
+  "android-v5": { appVersion: "v5", relativeAssets: true },
 };
 const target = targets[version];
 
 if (!target) {
   throw new Error(
-    "Usage: node tools/build-version.mjs v1|v2|v3-old|v3|v4|v5|android-v2|android-v4",
+    "Usage: node tools/build-version.mjs v1|v2|v3-old|v3|v4|v5|android-v2|android-v4|android-v5",
   );
 }
 
@@ -37,7 +38,7 @@ run(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), ...
 });
 sanitizeDirectory(outDir);
 assertNoRemoteOcr(outDir);
-if (version === "v5") assertOfflineRuntime(outDir);
+if (target.appVersion === "v5") assertOfflineRuntime(outDir);
 
 function run(command, args, env = {}) {
   execFileSync(command, args, {

@@ -7,7 +7,7 @@ body:
     id: version
     attributes:
       label: Tool version
-      options: [v4, v3, v3-old, v2, v1, Android v2]
+      options: [v5 Windows, v5 Android, v4, v3, v3-old, v2, v1, Android v2]
     validations:
       required: true
   - type: input
