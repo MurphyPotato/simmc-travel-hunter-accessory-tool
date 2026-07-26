@@ -39,8 +39,13 @@ android-capacitor-*/app/src/main/res/xml/config.xml
 *.aab
 *.aar
 *.jar
+!fabric-mc1.21.8/gradle/wrapper/gradle-wrapper.jar
 *.iml
 *.hprof
 *.jks
 *.keystore
 *signing*.properties
+
+fabric-mc1.21.8/.gradle/
+fabric-mc1.21.8/build/
+fabric-mc1.21.8/run/

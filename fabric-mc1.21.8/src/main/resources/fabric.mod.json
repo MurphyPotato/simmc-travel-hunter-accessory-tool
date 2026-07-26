@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "simmc_travel_hunter_accessory_tool",
+  "version": "${version}",
+  "name": "simMC 旅行猎手饰品工具",
+  "description": "离线读取客户端可见 tooltip，复核饰品并计算剑套与弓套。",
+  "authors": ["MurphyPotato"],
+  "contact": {
+    "homepage": "https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool",
+    "sources": "https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.murphypotato.simmc.travelhunter.client.TravelHunterClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~1.21.8",
+    "java": ">=21",
+    "fabric-api": ">=0.136.1+1.21.8"
+  }
+}

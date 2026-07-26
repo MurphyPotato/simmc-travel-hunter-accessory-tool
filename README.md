@@ -85,7 +85,7 @@ npm run package:android:v5:release
 
 首次源码构建可能联网下载公开依赖和 Tesseract 语言数据；生成的玩家发行包仍完全离线。Android 详细说明见 [Android 构建与签名](docs/ANDROID.md)。
 
-Fabric 1.21.8 原生客户端模组的后续移植方案见 [Fabric 1.21.8 设计](docs/FABRIC_MC_1_21_8_PLAN.md)。该模组尚未作为 v5 资产发布。
+Fabric 1.21.8 原生客户端模组已在隔离分支实现本地 RC1，见 [设计方案](docs/FABRIC_MC_1_21_8_PLAN.md) 与 [RC1 实现状态](docs/FABRIC_MC_1_21_8_RC1.md)。真实 simMC 实测通过前不会上传 GitHub，也不会加入现有 v5 Release。
 
 ## 隐私与校验
 

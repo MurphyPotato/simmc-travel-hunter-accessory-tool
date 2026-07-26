@@ -1,0 +1,91 @@
+{
+  "schema": "travel-hunter-accessory-tool:v5-fabric-mc1.21.8/stat-dictionary",
+  "notes": [
+    "Only canonical names and confirmed semantic aliases are included.",
+    "Do not add OCR-corruption aliases or character-substitution normalization.",
+    "Matching should ignore decorative brackets and surrounding whitespace, but preserve Chinese character order."
+  ],
+  "slots": {
+    "mainRing": ["主戒指"],
+    "subRing": ["副戒指"],
+    "mainAmulet": ["主护符"],
+    "subAmulet": ["副护符"]
+  },
+  "qualities": {
+    "dim": ["黯淡"],
+    "fine": ["精工"],
+    "divine": ["神铸"]
+  },
+  "stats": {
+    "hunterDamageMultiplier": {
+      "label": "旅猎伤害加成倍率",
+      "aliases": ["旅猎伤害加成倍率", "旅猎伤害倍率", "旅猎倍率"],
+      "combat": true,
+      "range": { "min": 0.02, "max": 0.07 }
+    },
+    "hunterCritChance": {
+      "label": "旅猎暴击概率",
+      "aliases": ["旅猎暴击概率", "旅猎暴击率", "暴击率"],
+      "combat": true,
+      "range": { "min": 1, "max": 200 }
+    },
+    "hunterCritDamage": {
+      "label": "旅猎暴击效果",
+      "aliases": ["旅猎暴击效果", "旅猎爆伤", "爆伤"],
+      "combat": true,
+      "range": { "min": 0.01, "max": 1 }
+    },
+    "bowMasteryMultiplier": {
+      "label": "弓专精伤害倍率",
+      "aliases": ["弓专精伤害倍率", "弓专精伤害倍率加成"],
+      "combat": true,
+      "range": { "min": 0.02, "max": 0.07 }
+    },
+    "swordMasteryMultiplier": {
+      "label": "剑专精伤害倍率",
+      "aliases": ["剑专精伤害倍率", "剑专精伤害倍率加成"],
+      "combat": true,
+      "range": { "min": 0.02, "max": 0.07 }
+    },
+    "bowFinalDamage": {
+      "label": "弓专精最终伤害",
+      "aliases": ["弓专精最终伤害", "弓专精最终伤害加成"],
+      "combat": true,
+      "range": { "min": 0.05, "max": 2 }
+    },
+    "swordFinalDamage": {
+      "label": "剑专精最终伤害",
+      "aliases": ["剑专精最终伤害", "剑专精最终伤害加成"],
+      "combat": true,
+      "range": { "min": 0.05, "max": 2 }
+    },
+    "bowExtraDamage": {
+      "label": "弓额外伤害",
+      "aliases": ["弓额外伤害", "弓额外伤害加成"],
+      "combat": true,
+      "range": { "min": 1, "max": 20 }
+    },
+    "swordExtraDamage": {
+      "label": "剑额外伤害",
+      "aliases": ["剑额外伤害", "剑额外伤害加成"],
+      "combat": true,
+      "range": { "min": 1, "max": 20 }
+    },
+    "damageReduction": {
+      "label": "百分比伤害减免",
+      "aliases": ["百分比伤害减免", "伤害减免"],
+      "combat": false,
+      "range": null
+    },
+    "sneakSpeed": {
+      "label": "潜行速度",
+      "aliases": ["潜行速度"],
+      "combat": false,
+      "range": null
+    }
+  },
+  "unknownStat": "OTHER",
+  "suspiciousCombatIndicators": [
+    "旅猎", "暴击", "弓", "剑", "专精", "最终", "额外", "伤害倍率"
+  ]
+}

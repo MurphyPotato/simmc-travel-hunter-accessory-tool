@@ -1,0 +1,185 @@
+package com.murphypotato.simmc.travelhunter;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.murphypotato.simmc.travelhunter.domain.AccessorySlot;
+import com.murphypotato.simmc.travelhunter.domain.AccessorySource;
+import com.murphypotato.simmc.travelhunter.domain.AffixStat;
+import com.murphypotato.simmc.travelhunter.parser.ParseResult;
+import com.murphypotato.simmc.travelhunter.parser.ParseState;
+import com.murphypotato.simmc.travelhunter.parser.TooltipParser;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public final class TooltipParserFixtureTest {
+    private static final Gson GSON = new Gson();
+    private static final TooltipParser PARSER = new TooltipParser();
+    private static JsonObject root;
+
+    @BeforeAll
+    static void loadFixtures() throws IOException {
+        Path path = Path.of(System.getProperty("travelHunterFixturesDir")).resolve("tooltip-text-fixtures.json");
+        root = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
+    }
+
+    @Test
+    void numericGrammarAcceptsOnlyPlusDigitsAndDot() {
+        JsonObject grammar = root.getAsJsonObject("numericGrammar");
+        for (JsonElement value : grammar.getAsJsonArray("accepted")) {
+            assertTrue(TooltipParser.isValidNumericValue(value.getAsString()), value.getAsString());
+        }
+        for (JsonElement value : grammar.getAsJsonArray("rejected")) {
+            assertFalse(TooltipParser.isValidNumericValue(value.getAsString()), value.getAsString());
+        }
+    }
+
+    @Test
+    void canonicalDivineTooltipPreservesRepeatedAffixes() {
+        ParseResult result = parse("canonical-divine-sub-ring-repeated-affix");
+        assertEquals(ParseState.ACCEPTED, result.state());
+        assertEquals(AccessorySlot.SUB_RING, result.accessory().slot());
+        assertEquals(8, result.detectedLevel());
+        assertEquals(4, result.accessory().affixes().size());
+        assertEquals(AffixStat.SWORD_MASTERY_MULTIPLIER, result.accessory().affixes().get(0).stat());
+        assertEquals(AffixStat.SWORD_MASTERY_MULTIPLIER, result.accessory().affixes().get(1).stat());
+        assertEquals(8.5, result.accessory().affixes().get(2).value(), 1e-9);
+        assertEquals(AffixStat.OTHER, result.accessory().affixes().get(3).stat());
+    }
+
+    @Test
+    void knownFineTooltipCanAutoEnterTheLibrary() {
+        ParseResult result = parse("canonical-fine-main-amulet");
+        assertTrue(result.accepted());
+        assertEquals(3, result.allowedAffixCount());
+        assertEquals(3, result.accessory().affixes().size());
+    }
+
+    @Test
+    void unknownCombatLineCannotBeSilentlyClassifiedAsOther() {
+        ParseResult result = parse("unknown-combat-line-requires-review");
+        assertEquals(ParseState.NEEDS_REVIEW, result.state());
+        assertTrue(result.reasons().contains("unknown-combat-affix"));
+        assertTrue(result.suspiciousLines().stream().anyMatch(line -> line.contains("旅猎贯穿伤害")));
+    }
+
+    @Test
+    void ordinaryNonDamageStatsStayIgnoredAndCanAutoEnter() {
+        ParseResult result = parse("ordinary-vanilla-line-is-other");
+        assertTrue(result.accepted());
+        assertTrue(result.accessory().affixes().stream().allMatch(affix -> !affix.stat().combat()));
+    }
+
+    @Test
+    void missingLevelIsNeverInferredFromAnAffixValue() {
+        ParseResult result = parse("missing-title-level-never-inferred-from-affix");
+        assertNull(result.detectedLevel());
+        assertTrue(result.reasons().contains("missing-title-level"));
+    }
+
+    @Test
+    void totalAffixCapsMatchDimFineAndDivineRules() {
+        ParseResult overLimit = parse("affix-count-over-limit-requires-review");
+        assertEquals(2, overLimit.allowedAffixCount());
+        assertEquals(3, overLimit.accessory().affixes().size());
+        assertTrue(overLimit.reasons().contains("affix-count-over-limit"));
+
+        assertEquals(2, com.murphypotato.simmc.travelhunter.domain.AccessoryQuality.DIM.totalAffixSlots(3));
+        assertEquals(3, com.murphypotato.simmc.travelhunter.domain.AccessoryQuality.FINE.totalAffixSlots(5));
+        assertEquals(4, com.murphypotato.simmc.travelhunter.domain.AccessoryQuality.DIVINE.totalAffixSlots(8));
+    }
+
+    @Test
+    void outOfRangeValueIsFlaggedWithoutDecimalRescaling() {
+        ParseResult result = parse("out-of-range-is-not-rescaled");
+        assertEquals(0.82, result.accessory().affixes().getFirst().value(), 1e-9);
+        assertTrue(result.reasons().contains("value-outside-advisory-range"));
+    }
+
+    @Test
+    void alwaysReviewForcesOtherwiseValidResultsIntoReview() {
+        JsonObject testCase = findCase("canonical-fine-main-amulet");
+        ParseResult result = PARSER.parse(lines(testCase), "minecraft:diamond", source(), true);
+        assertEquals(ParseState.NEEDS_REVIEW, result.state());
+        assertTrue(result.reasons().contains("always-review-enabled"));
+    }
+
+    @Test
+    void ordinaryInventoryItemsAreNotAddedToTheReviewQueue() {
+        assertFalse(TooltipParser.mayBeAccessory(List.of(
+            "钻石剑",
+            "在主手时：",
+            "7 攻击伤害"
+        )));
+        assertTrue(TooltipParser.mayBeAccessory(List.of(
+            "精工戒指『主戒指』 +5",
+            "『旅猎暴击效果』 +0.36"
+        )));
+    }
+
+    @Test
+    void suspiciousCombatAffixWithABrokenTitleCannotBeSilentlySkipped() {
+        List<String> lines = List.of(
+            "名称格式已经变化",
+            "『旅猎暴击效果』 +0.36"
+        );
+
+        assertTrue(TooltipParser.mayBeAccessory(lines));
+        ParseResult result = PARSER.parse(lines, "minecraft:diamond", source(), false);
+        assertEquals(ParseState.NEEDS_REVIEW, result.state());
+        assertTrue(result.reasons().contains("missing-title-quality"));
+        assertTrue(result.reasons().contains("missing-title-slot"));
+        assertTrue(result.reasonMessages().contains("未识别品质"));
+        assertTrue(result.reasonMessages().contains("未识别部位"));
+    }
+
+    @Test
+    void confirmedSemanticCritChanceAliasIsRecognizedWithoutOcrAliases() {
+        assertEquals(AffixStat.HUNTER_CRIT_CHANCE, AffixStat.fromLabel("暴击率").orElseThrow());
+        assertTrue(AffixStat.fromLabel("旅猎暴击卒").isEmpty());
+    }
+
+    @Test
+    void javaAliasesExactlyMatchTheSharedNonOcrDictionary() throws IOException {
+        Path path = Path.of(System.getProperty("travelHunterFixturesDir")).resolve("stat-dictionary.json");
+        JsonObject dictionary = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
+        JsonObject stats = dictionary.getAsJsonObject("stats");
+        for (AffixStat stat : AffixStat.values()) {
+            if (stat == AffixStat.OTHER) continue;
+            List<String> expected = stats.getAsJsonObject(stat.id()).getAsJsonArray("aliases")
+                .asList().stream().map(JsonElement::getAsString).toList();
+            assertEquals(expected, stat.aliases(), stat.id());
+        }
+    }
+
+    private static ParseResult parse(String id) {
+        return PARSER.parse(lines(findCase(id)), "minecraft:diamond", source(), false);
+    }
+
+    private static JsonObject findCase(String id) {
+        for (JsonElement element : root.getAsJsonArray("cases")) {
+            JsonObject testCase = element.getAsJsonObject();
+            if (testCase.get("id").getAsString().equals(id)) return testCase;
+        }
+        throw new IllegalArgumentException("Fixture not found: " + id);
+    }
+
+    private static List<String> lines(JsonObject testCase) {
+        return testCase.getAsJsonArray("lines").asList().stream().map(JsonElement::getAsString).toList();
+    }
+
+    private static AccessorySource source() {
+        return new AccessorySource("inventory", "玩家物品栏", 4, "物品栏 4");
+    }
+}

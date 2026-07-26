@@ -1,0 +1,123 @@
+{
+  "schema": "travel-hunter-accessory-tool:v5-fabric-mc1.21.8/tooltip-text-fixtures",
+  "numericGrammar": {
+    "accepted": ["+0", "+0.00", "+0.02", "+0.07", "+0.36", "+1.58", "+1.89", "+8.50", "+5.00", "+200"],
+    "rejected": ["0.07", "-0.07", "+0,07", "+.07", "+0.07%", "+1.2.3", "+ 0.07", "++0.07"]
+  },
+  "cases": [
+    {
+      "id": "canonical-divine-sub-ring-repeated-affix",
+      "lines": [
+        "神铸指环『副戒指』 +8",
+        "『剑专精伤害倍率』 +0.02",
+        "『剑专精伤害倍率』 +0.02",
+        "『旅猎暴击率』 +8.50",
+        "『方块交互距离』 +0.36"
+      ],
+      "expected": {
+        "quality": "divine",
+        "slot": "subRing",
+        "level": 8,
+        "state": "accepted",
+        "affixes": [
+          { "stat": "swordMasteryMultiplier", "value": 0.02 },
+          { "stat": "swordMasteryMultiplier", "value": 0.02 },
+          { "stat": "hunterCritChance", "value": 8.5 },
+          { "stat": "OTHER", "value": 0.36, "label": "方块交互距离" }
+        ]
+      }
+    },
+    {
+      "id": "canonical-fine-main-amulet",
+      "lines": [
+        "精工护符『主护符』 +5",
+        "『旅猎伤害倍率』 +0.07",
+        "『弓专精最终伤害』 +1.58",
+        "『弓额外伤害』 +5.00"
+      ],
+      "expected": {
+        "quality": "fine",
+        "slot": "mainAmulet",
+        "level": 5,
+        "state": "accepted",
+        "affixCount": 3
+      }
+    },
+    {
+      "id": "unknown-combat-line-requires-review",
+      "lines": [
+        "黯淡戒指『主戒指』 +3",
+        "『旅猎贯穿伤害』 +0.05",
+        "『旅猎暴击效果』 +0.36"
+      ],
+      "expected": {
+        "quality": "dim",
+        "slot": "mainRing",
+        "level": 3,
+        "state": "needs-review",
+        "reasonsContain": ["unknown-combat-affix"],
+        "unknownLine": "『旅猎贯穿伤害』 +0.05"
+      }
+    },
+    {
+      "id": "ordinary-vanilla-line-is-other",
+      "lines": [
+        "黯淡护符『副护符』 +3",
+        "『百分比伤害减免』 +2.50",
+        "『潜行速度』 +0.10"
+      ],
+      "expected": {
+        "quality": "dim",
+        "slot": "subAmulet",
+        "level": 3,
+        "state": "accepted",
+        "damageContribution": 0
+      }
+    },
+    {
+      "id": "missing-title-level-never-inferred-from-affix",
+      "lines": [
+        "精工戒指『副戒指』",
+        "『旅猎暴击率』 +8.50",
+        "『旅猎暴击效果』 +0.36",
+        "『剑额外伤害』 +5.00"
+      ],
+      "expected": {
+        "state": "needs-review",
+        "level": null,
+        "reasonsContain": ["missing-title-level"]
+      }
+    },
+    {
+      "id": "affix-count-over-limit-requires-review",
+      "lines": [
+        "精工戒指『主戒指』 +3",
+        "『旅猎暴击效果』 +0.36",
+        "『旅猎暴击率』 +8.50",
+        "『剑额外伤害』 +5.00"
+      ],
+      "expected": {
+        "quality": "fine",
+        "slot": "mainRing",
+        "level": 3,
+        "allowedAffixCount": 2,
+        "actualAffixCount": 3,
+        "state": "needs-review",
+        "reasonsContain": ["affix-count-over-limit"]
+      }
+    },
+    {
+      "id": "out-of-range-is-not-rescaled",
+      "lines": [
+        "神铸护符『主护符』 +8",
+        "『弓专精伤害倍率』 +0.82"
+      ],
+      "expected": {
+        "state": "needs-review",
+        "parsedValue": 0.82,
+        "reasonsContain": ["value-outside-advisory-range"],
+        "mustNotRewriteTo": 0.02
+      }
+    }
+  ]
+}

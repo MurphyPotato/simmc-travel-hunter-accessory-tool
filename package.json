@@ -46,6 +46,8 @@
     "package:android:v4:debug": "node tools/package-android-v4.mjs debug",
     "package:android:v5:release": "node tools/package-android-v5.mjs",
     "verify:android:v5:source": "node tools/verify-android-v5-source.mjs",
+    "test:fabric:mc1.21.8": "node tools/run-fabric-gradle.mjs test",
+    "package:fabric:mc1.21.8:rc": "node tools/package-fabric-mc1.21.8.mjs",
     "test": "vitest run",
     "preview": "vite preview --host 127.0.0.1"
   },

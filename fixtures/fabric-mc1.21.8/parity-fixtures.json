@@ -1,0 +1,167 @@
+{
+  "schema": "travel-hunter-accessory-tool:v5-fabric-mc1.21.8/parity-fixtures",
+  "baseDamage": 10,
+  "tolerance": 0.000001,
+  "evaluationCases": [
+    {
+      "id": "bow-known-breakdown",
+      "weapon": "bow",
+      "accessories": [
+        {
+          "id": "bow-main-ring",
+          "slot": "mainRing",
+          "quality": "divine",
+          "level": 8,
+          "affixes": [
+            { "stat": "bowExtraDamage", "value": 5 },
+            { "stat": "hunterDamageMultiplier", "value": 0.05 },
+            { "stat": "bowMasteryMultiplier", "value": 0.05 },
+            { "stat": "hunterCritChance", "value": 50 },
+            { "stat": "hunterCritDamage", "value": 0.5 },
+            { "stat": "bowFinalDamage", "value": 1 }
+          ]
+        }
+      ],
+      "expectedBreakdown": {
+        "extraDamage": 5,
+        "hunterMultiplier": 0.05,
+        "masteryMultiplier": 0.05,
+        "critChance": 0.5,
+        "critDamage": 0.5,
+        "finalDamage": 1,
+        "baseBeforeCrit": 16.275,
+        "nonCrit": 17.275,
+        "crit": 25.4125,
+        "expected": 21.34375
+      }
+    },
+    {
+      "id": "sword-known-breakdown-and-bow-isolation",
+      "weapon": "sword",
+      "accessories": [
+        {
+          "id": "sword-main-amulet",
+          "slot": "mainAmulet",
+          "quality": "divine",
+          "level": 8,
+          "affixes": [
+            { "stat": "swordExtraDamage", "value": 2 },
+            { "stat": "bowExtraDamage", "value": 20 },
+            { "stat": "hunterDamageMultiplier", "value": 0.03 },
+            { "stat": "swordMasteryMultiplier", "value": 0.04 },
+            { "stat": "bowMasteryMultiplier", "value": 0.07 },
+            { "stat": "hunterCritChance", "value": 25 },
+            { "stat": "hunterCritDamage", "value": 0.2 },
+            { "stat": "swordFinalDamage", "value": 0.5 },
+            { "stat": "bowFinalDamage", "value": 2 }
+          ]
+        }
+      ],
+      "expectedBreakdown": {
+        "extraDamage": 2,
+        "hunterMultiplier": 0.03,
+        "masteryMultiplier": 0.04,
+        "critChance": 0.25,
+        "critDamage": 0.2,
+        "finalDamage": 0.5,
+        "baseBeforeCrit": 12.792,
+        "nonCrit": 13.292,
+        "crit": 15.8504,
+        "expected": 13.9316
+      }
+    },
+    {
+      "id": "crit-chance-cap-and-ignored-stats",
+      "weapon": "bow",
+      "accessories": [
+        {
+          "id": "cap-test",
+          "slot": "subRing",
+          "quality": "fine",
+          "level": 5,
+          "affixes": [
+            { "stat": "hunterCritChance", "value": 120 },
+            { "stat": "hunterCritChance", "value": 90 },
+            { "stat": "hunterCritDamage", "value": 0.5 },
+            { "stat": "damageReduction", "value": 2.5 },
+            { "stat": "OTHER", "value": 0.36 }
+          ]
+        }
+      ],
+      "expectedBreakdown": {
+        "critChance": 1,
+        "baseBeforeCrit": 10,
+        "nonCrit": 10,
+        "crit": 15,
+        "expected": 15
+      }
+    }
+  ],
+  "poolCases": [
+    {
+      "id": "fewer-than-four-uses-blank-slots",
+      "weapon": "bow",
+      "pool": [
+        {
+          "id": "only-ring",
+          "slot": "mainRing",
+          "quality": "dim",
+          "level": 3,
+          "affixes": [{ "stat": "bowExtraDamage", "value": 1 }]
+        }
+      ],
+      "expectedSelectedIds": {
+        "mainRing": "only-ring",
+        "subRing": "blank-subRing",
+        "mainAmulet": "blank-mainAmulet",
+        "subAmulet": "blank-subAmulet"
+      },
+      "expectedDamage": 11,
+      "expectedRealItemCount": 1
+    },
+    {
+      "id": "weapon-specific-choice",
+      "pool": [
+        {
+          "id": "bow-ring",
+          "slot": "mainRing",
+          "quality": "dim",
+          "level": 3,
+          "affixes": [{ "stat": "bowExtraDamage", "value": 10 }]
+        },
+        {
+          "id": "sword-ring",
+          "slot": "mainRing",
+          "quality": "dim",
+          "level": 3,
+          "affixes": [{ "stat": "swordExtraDamage", "value": 20 }]
+        }
+      ],
+      "expected": {
+        "bow": { "mainRing": "bow-ring", "damage": 20 },
+        "sword": { "mainRing": "sword-ring", "damage": 30 }
+      }
+    },
+    {
+      "id": "equal-damage-prefers-more-real-items",
+      "weapon": "bow",
+      "pool": [
+        {
+          "id": "non-damage-sub-amulet",
+          "slot": "subAmulet",
+          "quality": "dim",
+          "level": 0,
+          "affixes": [{ "stat": "damageReduction", "value": 2.5 }]
+        }
+      ],
+      "expectedSelectedIds": {
+        "mainRing": "blank-mainRing",
+        "subRing": "blank-subRing",
+        "mainAmulet": "blank-mainAmulet",
+        "subAmulet": "non-damage-sub-amulet"
+      },
+      "expectedDamage": 10,
+      "expectedRealItemCount": 1
+    }
+  ]
+}

@@ -13,6 +13,8 @@ This repository is an import of the surviving source archive. The original works
 
 The source tree keeps version-specific entry points and packaging scripts. v5 adds `android-capacitor-v5/` without modifying the v4 Android project. Older Release assets remain unchanged.
 
+The isolated `fabric-mc1.21.8-rc1` branch adds a local-only v5 Fabric client candidate. It is not a new public tag or Release and does not alter the v5 Windows/Android assets.
+
 v5 Windows and Android use separate storage locations but the same `travel-hunter-accessory-tool:v5/accessories` schema. Neither platform migrates v4 data.
 
 The original v1/v2 source referenced local tooltip screenshots for example buttons. Those screenshots are intentionally absent from the public source archive. Generated web assets, APKs, Gradle caches, SDK paths, OCR binaries, release keystores and passwords are excluded because they are build outputs or machine-local secrets.

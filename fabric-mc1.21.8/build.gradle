@@ -1,0 +1,79 @@
+plugins {
+    id "fabric-loom" version "${loom_version}"
+    id "maven-publish"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    implementation "com.google.code.gson:gson:2.11.0"
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.11.4"
+}
+
+def resolvedModVersion = project.version
+
+processResources {
+    inputs.property "version", resolvedModVersion
+    filesMatching("fabric.mod.json") {
+        expand "version": resolvedModVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 21
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+def testClasspathMirror = new File(gradle.gradleUserHomeDir, "caches/simmc-travel-hunter-test/mc1.21.8")
+def testMainMirror = new File(testClasspathMirror, "main")
+def testClassesMirror = new File(testClasspathMirror, "test")
+def projectDirectoryPath = project.projectDir.absolutePath
+def fixtureDirectoryPath = rootProject.projectDir.parentFile.toPath().resolve("fixtures/fabric-mc1.21.8").toString()
+
+tasks.register("prepareTestClasspathMirror", Sync) {
+    into(testClasspathMirror)
+    from(sourceSets.main.output) { into("main") }
+    from(sourceSets.test.output) { into("test") }
+}
+
+tasks.register("cleanTestClasspathMirror", Delete) {
+    delete(testClasspathMirror)
+}
+
+test {
+    useJUnitPlatform()
+    dependsOn(tasks.named("prepareTestClasspathMirror"))
+    finalizedBy(tasks.named("cleanTestClasspathMirror"))
+    testClassesDirs = files(testClassesMirror)
+    classpath = files(testClassesMirror, testMainMirror) + configurations.testRuntimeClasspath.filter {
+        !it.absolutePath.startsWith(projectDirectoryPath)
+    }
+    systemProperty "travelHunterFixturesDir", fixtureDirectoryPath
+}
+
+jar {
+    from("LICENSE") {
+        rename { "LICENSE_simmc-travel-hunter-accessory-tool" }
+    }
+}
