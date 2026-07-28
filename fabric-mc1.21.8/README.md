@@ -1,4 +1,4 @@
-# 旅行猎手饰品工具 v5 Fabric 1.21.8 RC1
+# 旅行猎手饰品工具 v5 Fabric 1.21.8 RC2
 
 这是一个仅客户端运行的 Minecraft Fabric 模组候选版。它直接读取客户端当前能够显示的 `ItemStack` tooltip 文本，不使用截图、OCR、浏览器或 WebView，也不向 simMC 服务端或外部服务器发送自定义请求。
 
@@ -6,13 +6,15 @@
 
 - Minecraft `1.21.8`
 - Java `21`
-- Fabric Loader `0.19.3`
+- Fabric Loader `0.17.3` 或更高版本
 - Fabric API `0.136.1+1.21.8`
 
-RC1 产物命名为：
+RC2 已分别使用 Fabric Loader `0.17.3` 和 `0.19.3` 完成编译与自动测试。
+
+RC2 产物命名为：
 
 ```text
-travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc1.jar
+travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc2.jar
 ```
 
 将 JAR 放入客户端 `.minecraft/mods/`。本候选在真实 simMC 环境完成解析和来源槽位验证前不得公开发布。
@@ -66,4 +68,4 @@ gradlew.bat clean test build --no-daemon
 
 - 仅包含 `client` 入口，无服务端入口、mixin、自定义网络包、HTTP 客户端、遥测或更新检查。
 - 当前自动化验证不启动 Minecraft，也不能替代真实 simMC、ModernUI、自定义 GUI 和按键冲突实测。
-- RC1 只生成本地产物，不推送 GitHub、不创建标签、不修改现有 v5 Release。
+- RC2 只生成本地产物，不推送 GitHub、不创建标签、不修改现有 v5 Release。
