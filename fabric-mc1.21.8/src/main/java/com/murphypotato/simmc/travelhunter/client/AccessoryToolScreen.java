@@ -21,6 +21,7 @@ import java.util.Optional;
 public final class AccessoryToolScreen extends Screen {
     private static final int MARGIN = 8;
     private static final int ROW_HEIGHT = 42;
+    private static final int BACKGROUND_COLOR = 0xD010141B;
 
     private final ClientAccessoryController controller;
     private View view;
@@ -36,7 +37,7 @@ public final class AccessoryToolScreen extends Screen {
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
     public AccessoryToolScreen(ClientAccessoryController controller) {
-        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC1"));
+        super(Text.literal("旅行猎手饰品工具 v5 Fabric"));
         this.controller = controller;
         this.view = controller.storageCorrupted() || !controller.reviewQueue().isEmpty() ? View.REVIEW : View.POOL;
     }
@@ -228,7 +229,8 @@ public final class AccessoryToolScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        // Modded render chains may already have applied Minecraft's single-frame blur.
+        context.fill(0, 0, width, height, BACKGROUND_COLOR);
         hoveredStack = ItemStack.EMPTY;
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 5, 0xFFFFFF);
         String status = controller.status();

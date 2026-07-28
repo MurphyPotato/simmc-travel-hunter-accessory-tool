@@ -17,6 +17,8 @@ The isolated `fabric-mc1.21.8-rc1` branch adds a local-only v5 Fabric client can
 
 The isolated `fabric-mc1.21.8-rc2` branch lowers the Fabric Loader runtime floor to `0.17.3` after compiling and testing against that version. Its `>=0.17.3` metadata remains compatible with Loader `0.19.3` and newer compatible releases. RC1 remains unchanged.
 
+The isolated `fabric-mc1.21.8-rc3` branch replaces Minecraft's single-frame global screen blur with a local translucent background in both tool screens. This fixes `Can only blur once per frame` crashes in modded render chains while preserving RC2 Loader compatibility and behavior.
+
 v5 Windows and Android use separate storage locations but the same `travel-hunter-accessory-tool:v5/accessories` schema. Neither platform migrates v4 data.
 
 The original v1/v2 source referenced local tooltip screenshots for example buttons. Those screenshots are intentionally absent from the public source archive. Generated web assets, APKs, Gradle caches, SDK paths, OCR binaries, release keystores and passwords are excluded because they are build outputs or machine-local secrets.

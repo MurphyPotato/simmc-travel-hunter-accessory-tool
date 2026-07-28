@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.UUID;
 
 public final class AccessoryEditorScreen extends Screen {
+    private static final int BACKGROUND_COLOR = 0xD010141B;
+
     private final ClientAccessoryController controller;
     private final String targetId;
     private final boolean reviewMode;
@@ -198,7 +200,8 @@ public final class AccessoryEditorScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        // Modded render chains may already have applied Minecraft's single-frame blur.
+        context.fill(0, 0, width, height, BACKGROUND_COLOR);
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFF);
         context.drawTextWithShadow(textRenderer, "名称", 10, 30, 0xB8C7D9);
         context.drawTextWithShadow(textRenderer, "+", width - 70, 30, 0xB8C7D9);

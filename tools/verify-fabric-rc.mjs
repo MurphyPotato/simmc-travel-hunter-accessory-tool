@@ -60,6 +60,12 @@ function verifySourceBoundaries() {
   if (!clientSource.includes("GLFW.GLFW_KEY_0") || clientSource.includes("GLFW.GLFW_KEY_KP_0")) {
     throw new Error("默认按键必须是主键盘 GLFW_KEY_0，且不得绑定 GLFW_KEY_KP_0");
   }
+  for (const screenName of ["AccessoryToolScreen.java", "AccessoryEditorScreen.java"]) {
+    const screenSource = readFileSync(join(sourceRoot, "com", "murphypotato", "simmc", "travelhunter", "client", screenName), "utf8");
+    if (screenSource.includes("renderBackground(")) {
+      throw new Error(`自有界面不得调用单帧全局模糊: ${screenName}`);
+    }
+  }
   const forbiddenSourceStrings = [
     "java.net.http",
     "java.net.URL",
