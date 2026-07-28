@@ -32,7 +32,8 @@ public final class TooltipParser {
         "^\\s*(?<value>" + VALUE_EXPRESSION + ")\\s+(?<label>\\S(?:.*?\\S)?)\\s*$"
     );
     private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\+[0-9]+(?:\\.[0-9]+)?$");
-    private static final Pattern SUSPICIOUS_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害倍率");
+    private static final Pattern SUSPICIOUS_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害");
+    private static final Pattern STRONG_ACCESSORY_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害倍率");
     private static final Pattern NARRATIVE_LABEL = Pattern.compile(
         "[，。！？：；,!?;:]|^(?:每|当|若|如果|在).*$|.*(?:提高|增加|获得|触发|持续|最多|生效).*$"
     );
@@ -69,7 +70,7 @@ public final class TooltipParser {
             if (line.isBlank()) continue;
             Optional<ParsedAffixLine> parsedLine = parseAffixLine(line);
             if (parsedLine.isEmpty()) {
-                if (!looksLikeNumericLore(line) && (looksLikePotentialAttribute(line) || looksLikeCombat(line))) {
+                if (looksLikeCombat(line) || (!looksLikeNumericLore(line) && looksLikePotentialAttribute(line))) {
                     reasons.add("invalid-affix-line");
                     suspiciousLines.add(line);
                 }
@@ -158,15 +159,16 @@ public final class TooltipParser {
     public static boolean mayBeAccessory(List<String> tooltipLines) {
         if (tooltipLines == null || tooltipLines.isEmpty()) return false;
         String title = tooltipLines.getFirst() == null ? "" : tooltipLines.getFirst();
-        boolean combatSignal = tooltipLines.stream()
-            .skip(1)
-            .anyMatch(line -> line != null && looksLikeCombat(line));
-        if (combatSignal) return true;
         boolean titleSignal = AccessoryQuality.fromTitle(title).isPresent() || detectSlot(title).isPresent();
-        if (!titleSignal) return false;
+        if (titleSignal) {
+            return tooltipLines.stream()
+                .skip(1)
+                .anyMatch(line -> line != null
+                    && (looksLikeCombat(line) || parseAffixLine(line.strip()).isPresent()));
+        }
         return tooltipLines.stream()
             .skip(1)
-            .anyMatch(line -> line != null && parseAffixLine(line.strip()).isPresent());
+            .anyMatch(line -> line != null && STRONG_ACCESSORY_COMBAT.matcher(line).find());
     }
 
     private static Optional<AccessorySlot> detectSlot(String title) {
@@ -192,7 +194,9 @@ public final class TooltipParser {
             String label = cleanAffixLabel(matcher.group("label"));
             String value = matcher.group("value");
             boolean explicitProperty = pattern == BRACKETED_VALUE_LAST;
-            if (!label.isEmpty() && (explicitProperty || looksLikePropertyLabel(label)) && isValidNumericValue(value)) {
+            if (!label.isEmpty()
+                && (explicitProperty || looksLikePropertyLabel(label) || looksLikeCombat(label))
+                && isValidNumericValue(value)) {
                 return Optional.of(new ParsedAffixLine(label, value));
             }
         }
@@ -225,7 +229,10 @@ public final class TooltipParser {
         if (line == null) return false;
         for (Pattern pattern : List.of(PLAIN_VALUE_LAST, VALUE_FIRST)) {
             Matcher matcher = pattern.matcher(line);
-            if (matcher.matches() && !looksLikePropertyLabel(cleanAffixLabel(matcher.group("label")))) return true;
+            if (matcher.matches()) {
+                String label = cleanAffixLabel(matcher.group("label"));
+                if (!looksLikeCombat(label) && !looksLikePropertyLabel(label)) return true;
+            }
         }
         return false;
     }

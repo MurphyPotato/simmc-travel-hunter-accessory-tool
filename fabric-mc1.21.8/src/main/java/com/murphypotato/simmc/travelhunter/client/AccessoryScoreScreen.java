@@ -6,6 +6,7 @@ import com.murphypotato.simmc.travelhunter.domain.AccessoryScorer;
 import com.murphypotato.simmc.travelhunter.domain.AffixContribution;
 import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutScore;
+import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -160,6 +161,12 @@ public final class AccessoryScoreScreen extends Screen {
 
     private void switchWeapon(WeaponMode weapon) {
         session.setWeapon(weapon);
+        boolean hasStable = controller.analysis(weapon)
+            .map(analysis -> analysis.stable().isPresent())
+            .orElse(false);
+        if (session.variant() == PlanVariant.STABLE && !hasStable) {
+            session.setVariant(PlanVariant.EXPECTED);
+        }
         clearAndInit();
     }
 

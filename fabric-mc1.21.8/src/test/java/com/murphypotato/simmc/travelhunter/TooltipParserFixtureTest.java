@@ -182,6 +182,23 @@ public final class TooltipParserFixtureTest {
     }
 
     @Test
+    void preservesUnknownNumericCombatAttributesForReviewInsteadOfDroppingThemAsLore() {
+        ParseResult result = PARSER.parse(List.of(
+            "神铸指环『主戒指』 +3",
+            "未知伤害提高 +0.02",
+            "『旅猎暴击效果』 +0.36",
+            "每层提高 +0.02"
+        ), "minecraft:diamond", source(), false);
+
+        assertEquals(ParseState.NEEDS_REVIEW, result.state());
+        assertTrue(result.reasons().contains("unknown-combat-affix"));
+        assertEquals(2, result.accessory().affixes().size());
+        assertEquals(AffixStat.OTHER, result.accessory().affixes().getFirst().stat());
+        assertEquals("未知伤害提高", result.accessory().affixes().getFirst().label());
+        assertTrue(result.accessory().affixes().stream().noneMatch(affix -> affix.label().contains("每层")));
+    }
+
+    @Test
     void confirmedSemanticCritChanceAliasIsRecognizedWithoutOcrAliases() {
         assertEquals(AffixStat.HUNTER_CRIT_CHANCE, AffixStat.fromLabel("暴击率").orElseThrow());
         assertTrue(AffixStat.fromLabel("旅猎暴击卒").isEmpty());

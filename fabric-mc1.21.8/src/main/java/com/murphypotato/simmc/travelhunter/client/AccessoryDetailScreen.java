@@ -8,21 +8,25 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class AccessoryDetailScreen extends Screen {
     private static final int MARGIN = 10;
-    private static final int ROW_HEIGHT = 28;
+    private static final int CONTENT_TOP = 92;
+    private static final int LINE_HEIGHT = 12;
 
     private final ClientAccessoryController controller;
     private final ToolSession session;
     private final AccessoryRecord accessory;
     private final WeaponMode mode;
-    private int page;
-    private int pageSize;
-    private int rowsTop;
+    private int scroll;
+    private int totalLines;
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
     public AccessoryDetailScreen(
@@ -46,25 +50,6 @@ public final class AccessoryDetailScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("编辑"), button -> {
             if (client != null) client.setScreen(new AccessoryEditorScreen(controller, session, accessory.id(), false));
         }).dimensions(width - MARGIN - 50, 18, 50, 20).build());
-
-        rowsTop = 92;
-        pageSize = Math.max(1, (height - rowsTop - 30) / ROW_HEIGHT);
-        int pages = pageCount();
-        page = Math.min(page, pages - 1);
-        if (pages > 1) {
-            ButtonWidget previous = ButtonWidget.builder(Text.literal("<"), button -> {
-                page--;
-                clearAndInit();
-            }).dimensions(width / 2 - 48, height - 24, 40, 20).build();
-            previous.active = page > 0;
-            addDrawableChild(previous);
-            ButtonWidget next = ButtonWidget.builder(Text.literal(">"), button -> {
-                page++;
-                clearAndInit();
-            }).dimensions(width / 2 + 8, height - 24, 40, 20).build();
-            next.active = page + 1 < pages;
-            addDrawableChild(next);
-        }
     }
 
     @Override
@@ -83,24 +68,43 @@ public final class AccessoryDetailScreen extends Screen {
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, UiColors.MUTED);
         context.drawTextWithShadow(textRenderer, mode == null ? "全部识别词条" : mode.label() + "方案中的词条状态", MARGIN, 78, UiColors.SECONDARY);
 
-        int start = Math.min(accessory.affixes().size(), page * pageSize);
-        int end = Math.min(accessory.affixes().size(), start + pageSize);
-        for (int index = start; index < end; index++) {
-            AffixRecord affix = accessory.affixes().get(index);
-            int y = rowsTop + (index - start) * ROW_HEIGHT;
-            context.fill(MARGIN, y, width - MARGIN, y + ROW_HEIGHT - 2, index % 2 == 0 ? 0xFF131820 : 0xFF1A202A);
-            boolean effective = mode == null ? affix.stat().combat() : AccessoryScorer.isEffective(affix.stat(), mode);
-            boolean opposite = mode != null && affix.stat().combat() && !effective;
-            int color = effective ? UiColors.PRIMARY : opposite ? UiColors.MUTED : UiColors.DIM;
-            context.drawTextWithShadow(textRenderer, affix.label() + " +" + format(affix.value()), MARGIN + 5, y + 4, color);
-            String state = effective ? "计入伤害" : opposite ? "本模式不计" : "非伤害词条";
-            context.drawTextWithShadow(textRenderer, state, MARGIN + 5, y + 16, color);
+        List<DetailLine> lines = buildLines();
+        totalLines = lines.size();
+        scroll = clamp(scroll, 0, maxScroll());
+        int end = Math.min(totalLines, scroll + visibleRows());
+        int y = CONTENT_TOP;
+        for (int index = scroll; index < end; index++) {
+            DetailLine line = lines.get(index);
+            context.drawTextWithShadow(textRenderer, line.text(), MARGIN, y, line.color());
+            y += LINE_HEIGHT;
         }
-        if (accessory.affixes().isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer, "该饰品没有词条", width / 2, rowsTop + 8, UiColors.MUTED);
+        if (totalLines > visibleRows()) {
+            String position = (scroll + 1) + "-" + end + " / " + totalLines + " · 滚轮或方向键浏览";
+            context.drawTextWithShadow(textRenderer, position, MARGIN, height - 18, UiColors.MUTED);
         }
         super.render(context, mouseX, mouseY, delta);
         if (!hoveredStack.isEmpty()) context.drawItemTooltip(textRenderer, hoveredStack, mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (verticalAmount == 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        scroll = clamp(scroll + (verticalAmount > 0 ? -3 : 3), 0, maxScroll());
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) {
+            scroll = clamp(scroll + (keyCode == GLFW.GLFW_KEY_UP ? -1 : 1), 0, maxScroll());
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_PAGE_UP || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
+            int direction = keyCode == GLFW.GLFW_KEY_PAGE_UP ? -1 : 1;
+            scroll = clamp(scroll + direction * visibleRows(), 0, maxScroll());
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -108,11 +112,45 @@ public final class AccessoryDetailScreen extends Screen {
         if (client != null) client.setScreen(new AccessoryToolScreen(controller, session));
     }
 
-    private int pageCount() {
-        return Math.max(1, (accessory.affixes().size() + pageSize - 1) / pageSize);
+    private List<DetailLine> buildLines() {
+        List<DetailLine> lines = new ArrayList<>();
+        if (accessory.affixes().isEmpty()) {
+            addWrapped(lines, "该饰品没有词条", UiColors.MUTED);
+            return lines;
+        }
+        for (AffixRecord affix : accessory.affixes()) {
+            boolean effective = mode == null ? affix.stat().combat() : AccessoryScorer.isEffective(affix.stat(), mode);
+            boolean opposite = mode != null && affix.stat().combat() && !effective;
+            int color = effective ? UiColors.PRIMARY : opposite ? UiColors.MUTED : UiColors.DIM;
+            String state = effective ? "计入伤害" : opposite ? "本模式不计" : "非伤害词条";
+            addWrapped(lines, affix.label() + " +" + format(affix.value()), color);
+            addWrapped(lines, "状态：" + state, color);
+        }
+        return lines;
+    }
+
+    private void addWrapped(List<DetailLine> lines, String value, int color) {
+        for (OrderedText line : textRenderer.wrapLines(Text.literal(value), Math.max(80, width - MARGIN * 2))) {
+            lines.add(new DetailLine(line, color));
+        }
+    }
+
+    private int visibleRows() {
+        return Math.max(1, (height - CONTENT_TOP - 30) / LINE_HEIGHT);
+    }
+
+    private int maxScroll() {
+        return Math.max(0, totalLines - visibleRows());
+    }
+
+    private static int clamp(int value, int minimum, int maximum) {
+        return Math.max(minimum, Math.min(value, maximum));
     }
 
     private static String format(double value) {
         return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    private record DetailLine(OrderedText text, int color) {
     }
 }

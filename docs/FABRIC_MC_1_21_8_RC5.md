@@ -26,10 +26,10 @@ RC5 先作为 GitHub Prerelease 供实机验证，不替换 Windows/Android v5�
 
 ## 自动验证
 
-- Fabric Loader 0.17.3：41 项 JUnit 全部通过，`clean test build` 通过。
-- Fabric Loader 0.19.3：41 项 JUnit 全部通过。
+- Fabric Loader 0.17.3：42 项 JUnit 全部通过，`clean test build` 通过。
+- Fabric Loader 0.19.3：42 项 JUnit 全部通过。
 - 网页共享回归：68 项 Vitest 全部通过；TypeScript `--noEmit` 通过。
 - JAR 审计：仅客户端入口、唯一只读 Accessor Mixin、无网络/遥测符号、默认主键盘数字 `0`。
-- 候选 SHA-256：`c1b72167f100a9c9b8168338d6bd7928492be7b22d83053e50b4114b0328b1f3`。
+- 候选 SHA-256：`717b9fae85aeb748609e7a6ef9a4a2017e270e7a24e8011210f5559f6b28e5fd`。
 
 教程、文字可见性、重复返回容器、下拉框和 simMC 自定义饰品页仍需玩家在真实客户端完成最终验证。
