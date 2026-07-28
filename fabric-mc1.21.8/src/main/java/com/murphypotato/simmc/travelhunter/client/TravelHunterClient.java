@@ -18,10 +18,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.Collections;
-import java.util.Set;
-import java.util.WeakHashMap;
-
 public final class TravelHunterClient implements ClientModInitializer {
     private static final String OPEN_KEY = "key.simmc_travel_hunter_accessory_tool.open";
     private static final String KEY_CATEGORY = "key.categories.simmc_travel_hunter_accessory_tool";
@@ -30,7 +26,6 @@ public final class TravelHunterClient implements ClientModInitializer {
     private ClientAccessoryController controller;
     private ContainerHighlightManager highlighter;
     private final ToolPreviewSelection previewSelection = new ToolPreviewSelection();
-    private final Set<Screen> keyHandledScreens = Collections.newSetFromMap(new WeakHashMap<>());
 
     @Override
     public void onInitializeClient() {
@@ -59,7 +54,6 @@ public final class TravelHunterClient implements ClientModInitializer {
     private void registerScreenKeyHandler() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             highlighter.attach(screen);
-            if (!keyHandledScreens.add(screen)) return;
             ScreenKeyboardEvents.allowKeyPress(screen).register((current, keyCode, scanCode, modifiers) -> {
                 if (!openKey.matchesKey(keyCode, scanCode)) return true;
                 if (current instanceof AccessoryToolScreen || current instanceof AccessoryEditorScreen) return true;

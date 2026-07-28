@@ -2,6 +2,7 @@ package com.murphypotato.simmc.travelhunter.client;
 
 import com.murphypotato.simmc.travelhunter.domain.AccessoryRecord;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryScore;
+import com.murphypotato.simmc.travelhunter.domain.AccessoryScorer;
 import com.murphypotato.simmc.travelhunter.domain.AffixContribution;
 import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
@@ -20,7 +21,6 @@ import java.util.Optional;
 public final class AccessoryScoreScreen extends Screen {
     private static final int MARGIN = 10;
     private static final int ROW_HEIGHT = 30;
-    private static final int BACKGROUND_COLOR = 0xD010141B;
 
     private final ClientAccessoryController controller;
     private final ToolSession session;
@@ -75,28 +75,28 @@ public final class AccessoryScoreScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, BACKGROUND_COLOR);
+        context.fill(0, 0, width, height, UiColors.BACKGROUND);
         hoveredStack = ItemStack.EMPTY;
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 5, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 5, UiColors.PRIMARY);
         ItemStack stack = controller.displayStack(accessory);
         if (!stack.isEmpty()) {
             context.drawItem(stack, MARGIN, 48);
             if (mouseX >= MARGIN && mouseX < MARGIN + 18 && mouseY >= 48 && mouseY < 66) hoveredStack = stack;
         }
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(accessory.name() + " · " + accessory.slot().label() + " · +" + accessory.level(), width - 48), 34, 48, 0xFFFFFF);
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, 0x8FA2B8);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(accessory.name() + " · " + accessory.slot().label() + " · +" + accessory.level(), width - 48), 34, 48, UiColors.PRIMARY);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, UiColors.MUTED);
 
         Optional<AccessoryScore> scoreOptional = controller.score(accessory, session.weapon());
         if (scoreOptional.isEmpty() || controller.plansDirty()) {
-            context.drawTextWithShadow(textRenderer, "评分待重算：返回工具后点击“计算并替换”", MARGIN, 78, 0xFFB45C);
+            context.drawTextWithShadow(textRenderer, "评分待重算：返回工具后点击“计算并替换”", MARGIN, 78, UiColors.WARNING);
         } else {
             AccessoryScore score = scoreOptional.get();
             String summary = session.weapon().label() + "总评分 " + format(score.totalScore()) + "分"
                 + " · 替换后期望 " + format(score.expectedWhenEquipped())
                 + " · 距最优 " + signed(score.gapToBest());
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(summary, width - MARGIN * 2), MARGIN, 78, score.available() ? 0x75D69C : 0xFF7373);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(summary, width - MARGIN * 2), MARGIN, 78, score.available() ? UiColors.SUCCESS : UiColors.ERROR);
             if (!score.warning().isEmpty()) {
-                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(score.warning(), width - MARGIN * 2), MARGIN, 88, 0xFF7373);
+                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(score.warning(), width - MARGIN * 2), MARGIN, 88, UiColors.ERROR);
             }
         }
 
@@ -108,23 +108,24 @@ public final class AccessoryScoreScreen extends Screen {
             AffixContribution contribution = contributions.get(affix.id());
             int y = rowsTop + (index - start) * ROW_HEIGHT;
             context.fill(MARGIN, y, width - MARGIN, y + ROW_HEIGHT - 2, index % 2 == 0 ? 0x8A131820 : 0x8A1A202A);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affix.label() + " +" + format(affix.value()), width - MARGIN * 2), MARGIN + 5, y + 4, 0xE7C766);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affix.label() + " +" + format(affix.value()), width - MARGIN * 2), MARGIN + 5, y + 4,
+                AccessoryScorer.isEffective(affix.stat(), session.weapon()) ? UiColors.PRIMARY : UiColors.DIM);
             String detail;
             int color;
             if (contribution == null) {
                 detail = "评分待重算";
-                color = 0xFFB45C;
+                color = UiColors.WARNING;
             } else if (!contribution.effective()) {
                 detail = "本模式不计伤害评分";
-                color = 0x8FA2B8;
+                color = UiColors.MUTED;
             } else {
                 detail = format(contribution.scorePoints()) + "分 · 期望伤害贡献 " + signed(contribution.expectedDamageContribution());
-                color = 0x75D69C;
+                color = UiColors.SUCCESS;
             }
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(detail, width - MARGIN * 2 - 10), MARGIN + 5, y + 17, color);
         }
         if (accessory.affixes().isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer, "该饰品没有词条", width / 2, rowsTop + 8, 0x8FA2B8);
+            context.drawCenteredTextWithShadow(textRenderer, "该饰品没有词条", width / 2, rowsTop + 8, UiColors.MUTED);
         }
         super.render(context, mouseX, mouseY, delta);
         if (!hoveredStack.isEmpty()) context.drawItemTooltip(textRenderer, hoveredStack, mouseX, mouseY);

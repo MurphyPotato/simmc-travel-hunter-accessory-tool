@@ -66,6 +66,54 @@ public final class AccessoryScorer {
         );
     }
 
+    public static LoadoutScore scoreLoadout(LoadoutResult loadout, WeaponMode weapon) {
+        List<IndexedAffix> effectiveAffixes = new ArrayList<>();
+        EnumMap<AffixStat, Double> effectiveTotals = new EnumMap<>(AffixStat.class);
+        for (AccessoryRecord accessory : loadout.accessories().values()) {
+            for (AffixRecord affix : accessory.affixes()) {
+                if (!isEffective(affix.stat(), weapon)) continue;
+                effectiveAffixes.add(new IndexedAffix(accessory.id(), affix));
+                effectiveTotals.merge(affix.stat(), affix.value(), Double::sum);
+            }
+        }
+
+        if (effectiveAffixes.size() > MAX_EXACT_AFFIXES) {
+            return new LoadoutScore(
+                weapon,
+                (loadout.breakdown().expected() - AccessoryCalculator.BASE_DAMAGE) * SCORE_PER_BASE_DAMAGE,
+                Map.of(),
+                List.of(),
+                effectiveTotals,
+                "有效词条超过16条，无法执行精确套装评分"
+            );
+        }
+
+        Map<String, Double> damageContributions = shapley(effectiveAffixes, weapon);
+        Map<String, Double> accessoryScores = new LinkedHashMap<>();
+        List<AffixContribution> affixContributions = new ArrayList<>();
+        for (AccessoryRecord accessory : loadout.accessories().values()) {
+            if (!accessory.isBlank()) accessoryScores.put(accessory.id(), 0.0);
+            for (AffixRecord affix : accessory.affixes()) {
+                boolean effective = isEffective(affix.stat(), weapon);
+                double contribution = effective ? damageContributions.getOrDefault(affix.id(), 0.0) : 0.0;
+                double points = contribution * SCORE_PER_BASE_DAMAGE;
+                if (!accessory.isBlank()) accessoryScores.merge(accessory.id(), points, Double::sum);
+                affixContributions.add(new AffixContribution(
+                    affix.id(), affix.label(), contribution, points, effective
+                ));
+            }
+        }
+
+        return new LoadoutScore(
+            weapon,
+            (loadout.breakdown().expected() - AccessoryCalculator.BASE_DAMAGE) * SCORE_PER_BASE_DAMAGE,
+            accessoryScores,
+            affixContributions,
+            effectiveTotals,
+            ""
+        );
+    }
+
     public static boolean isEffective(AffixStat stat, WeaponMode weapon) {
         return switch (stat) {
             case HUNTER_DAMAGE_MULTIPLIER, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE -> true;

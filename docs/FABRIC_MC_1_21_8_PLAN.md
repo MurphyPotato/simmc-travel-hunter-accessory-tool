@@ -12,7 +12,7 @@
 | --- | --- |
 | Minecraft | `1.21.8` |
 | Java | `21` |
-| Fabric Loader | `0.19.3` |
+| Fabric Loader | `>=0.17.3`（兼容 `0.19.3`） |
 | Yarn mappings | `1.21.8+build.1` |
 | Fabric API | `0.136.1+1.21.8` |
 | Fabric Loom | `1.17.17` |

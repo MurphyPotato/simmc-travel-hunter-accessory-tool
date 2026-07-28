@@ -2,16 +2,19 @@ package com.murphypotato.simmc.travelhunter.client;
 
 import com.murphypotato.simmc.travelhunter.domain.AccessoryRecord;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryScore;
+import com.murphypotato.simmc.travelhunter.domain.AccessoryScorer;
 import com.murphypotato.simmc.travelhunter.domain.AccessorySlot;
+import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
+import com.murphypotato.simmc.travelhunter.domain.AffixStat;
 import com.murphypotato.simmc.travelhunter.domain.DamageBreakdown;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutAnalysis;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutResult;
+import com.murphypotato.simmc.travelhunter.domain.LoadoutScore;
 import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
 import com.murphypotato.simmc.travelhunter.domain.RiskLevel;
 import com.murphypotato.simmc.travelhunter.domain.StabilityProfile;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.item.ItemStack;
@@ -27,7 +30,6 @@ import java.util.Optional;
 public final class AccessoryToolScreen extends Screen {
     private static final int MARGIN = 8;
     private static final int ROW_HEIGHT = 56;
-    private static final int BACKGROUND_COLOR = 0xD010141B;
 
     private final ClientAccessoryController controller;
     private final ToolSession session;
@@ -44,7 +46,7 @@ public final class AccessoryToolScreen extends Screen {
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
     public AccessoryToolScreen(ClientAccessoryController controller, ToolSession session) {
-        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC4"));
+        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC5"));
         this.controller = controller;
         this.session = session;
         session.initializeView(controller.storageCorrupted() || !controller.reviewQueue().isEmpty());
@@ -222,6 +224,9 @@ public final class AccessoryToolScreen extends Screen {
             .dimensions(width - MARGIN - 44, y, 44, 20).build();
         sword.active = weapon != WeaponMode.SWORD;
         addDrawableChild(sword);
+        addDrawableChild(ButtonWidget.builder(Text.literal("?"), button -> {
+            if (client != null) client.setScreen(new VolatilityHelpScreen(controller, session));
+        }).dimensions(width - MARGIN - 116, y, 20, 20).build());
 
         Optional<LoadoutResult> result = controller.loadout(weapon, session.variant());
         if (result.isEmpty()) return;
@@ -279,11 +284,11 @@ public final class AccessoryToolScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, BACKGROUND_COLOR);
+        context.fill(0, 0, width, height, UiColors.BACKGROUND);
         hoveredStack = ItemStack.EMPTY;
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 5, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 5, UiColors.PRIMARY);
         String status = controller.status();
-        int statusColor = controller.storageCorrupted() ? 0xFF6B6B : 0xAFC4D9;
+        int statusColor = controller.storageCorrupted() ? UiColors.ERROR : UiColors.SECONDARY;
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(status, width - MARGIN * 2), MARGIN, contentTop + 3, statusColor);
 
         switch (view) {
@@ -300,7 +305,7 @@ public final class AccessoryToolScreen extends Screen {
             ? "没有待复核项目"
             : "红色原因必须由玩家确认，异常饰品不会自动入库";
         int headingWidth = controller.storageCorrupted() ? width - 190 : width - MARGIN * 2;
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(heading, Math.max(40, headingWidth)), MARGIN, contentTop + 23, controller.reviewQueue().isEmpty() ? 0x75D69C : 0xFF7373);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(heading, Math.max(40, headingWidth)), MARGIN, contentTop + 23, controller.reviewQueue().isEmpty() ? UiColors.SUCCESS : UiColors.ERROR);
 
         List<ReviewEntry> items = controller.reviewQueue();
         int start = Math.min(items.size(), reviewPage * pageSize);
@@ -313,15 +318,15 @@ public final class AccessoryToolScreen extends Screen {
             drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - 92);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " · +" + item.level(), textWidth), textX, y + 4, 0xFFFFFF);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(String.join("、", entry.result().reasonMessages()), textWidth), textX, y + 17, 0xFF7373);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affixSummary(item), textWidth), textX, y + 30, 0xE7C766);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, 0x8FA2B8);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " · +" + item.level(), textWidth), textX, y + 4, UiColors.PRIMARY);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(String.join("、", entry.result().reasonMessages()), textWidth), textX, y + 17, UiColors.ERROR);
+            drawAffixSummary(context, item, null, textX, y + 30, textWidth);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
         }
     }
 
     private void renderPool(DrawContext context, int mouseX, int mouseY) {
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth("已确认饰品；计算后可查看剑/弓动态评分", width - 92), MARGIN, contentTop + 23, 0xB6C5D6);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth("已确认饰品；计算后可查看剑/弓动态评分", width - 92), MARGIN, contentTop + 23, UiColors.SECONDARY);
         List<AccessoryRecord> items = controller.accessories();
         int start = Math.min(items.size(), poolPage * pageSize);
         int end = Math.min(items.size(), start + pageSize);
@@ -332,20 +337,20 @@ public final class AccessoryToolScreen extends Screen {
             drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - 130);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " +" + item.level() + selectionMarker(item), textWidth), textX, y + 4, 0xFFFFFF);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affixSummary(item), textWidth), textX, y + 17, 0xE7C766);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(scoreSummary(item), textWidth), textX, y + 30, controller.scoresReady() ? 0x75D69C : 0xFFB45C);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, 0x8FA2B8);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " +" + item.level() + selectionMarker(item), textWidth), textX, y + 4, UiColors.PRIMARY);
+            drawAffixSummary(context, item, null, textX, y + 17, textWidth);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(scoreSummary(item), textWidth), textX, y + 30, controller.scoresReady() ? UiColors.SUCCESS : UiColors.WARNING);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
         }
         if (items.isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer, "扫描后自动入库，异常项目会进入“需要复核”", width / 2, rowsTop + 18, 0x8FA2B8);
+            context.drawCenteredTextWithShadow(textRenderer, "扫描后自动入库，异常项目会进入“需要复核”", width / 2, rowsTop + 18, UiColors.MUTED);
         }
     }
 
     private void renderPlan(DrawContext context, int mouseX, int mouseY) {
         Optional<LoadoutAnalysis> analysisOptional = controller.analysis(weapon);
         if (analysisOptional.isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer, controller.calculating() ? "正在计算..." : "点击“计算并替换”生成剑套和弓套", width / 2, rowsTop, 0xB6C5D6);
+            context.drawCenteredTextWithShadow(textRenderer, controller.calculating() ? "正在计算..." : "点击“计算并替换”生成剑套和弓套", width / 2, rowsTop, UiColors.SECONDARY);
             return;
         }
 
@@ -353,19 +358,29 @@ public final class AccessoryToolScreen extends Screen {
         LoadoutResult result = analysis.result(session.variant());
         DamageBreakdown damage = result.breakdown();
         StabilityProfile stability = analysis.stability(session.variant());
-        String first = session.variant().label() + " · 期望 " + format(damage.expected()) + "  非暴击 " + format(damage.nonCrit()) + "  暴击 " + format(damage.crit());
+        Optional<LoadoutScore> loadoutScore = controller.scoresReady()
+            ? controller.loadoutScore(weapon, session.variant())
+            : Optional.empty();
+        String scoreText = loadoutScore.map(score -> format(score.totalScore()) + "分").orElse("待重算");
+        String first = session.variant().label() + " · 期望 " + format(damage.expected())
+            + "  非暴击 " + format(damage.nonCrit()) + "  暴击 " + format(damage.crit()) + "  套装 " + scoreText;
         String second = "暴击率 " + percent(damage.critChance()) + "  十次零暴击 " + percent(stability.noCritTenProbability()) + "  稳定下限 " + format(stability.stableFloor80());
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(first, width - MARGIN * 2), MARGIN, contentTop + 41, 0x75D69C);
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(second, width - MARGIN * 2), MARGIN, contentTop + 54, 0xE7C766);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(first, width - MARGIN * 2), MARGIN, contentTop + 41, UiColors.SUCCESS);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(second, width - MARGIN * 2), MARGIN, contentTop + 54, UiColors.ACCENT);
+
+        String effective = "有效词条：" + loadoutScore.map(this::effectiveAffixSummary).orElse("评分待重算");
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(effective, width - MARGIN * 2), MARGIN, contentTop + 67, UiColors.PRIMARY);
 
         String riskText = controller.plansDirty()
             ? "饰品库已变化：请重新计算，当前方案和评分已过期"
-            : riskText(analysis, stability);
-        int riskColor = controller.plansDirty() || analysis.expectedStability().riskLevel() == RiskLevel.HIGH ? 0xFF7373
+            : "零暴击 " + percent(stability.noCritTenProbability())
+                + " · 暴击提升 " + percent(stability.critLiftRatio())
+                + " · 期望占比 " + percent(stability.critDependencyRatio())
+                + " · " + riskText(analysis, stability);
+        int riskColor = controller.plansDirty() || analysis.expectedStability().riskLevel() == RiskLevel.HIGH ? UiColors.ERROR
             : analysis.expectedStability().riskLevel() == RiskLevel.CAUTION || !analysis.expectedStability().warnings().isEmpty()
-                ? 0xFFB45C : 0x8FA2B8;
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(riskText, width - MARGIN * 2), MARGIN, contentTop + 67, riskColor);
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceGroupSummary(result), width - MARGIN * 2), MARGIN, contentTop + 80, 0xB6C5D6);
+                ? UiColors.WARNING : UiColors.MUTED;
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(riskText, width - MARGIN * 2), MARGIN, contentTop + 80, riskColor);
 
         int start = planPage * pageSize;
         int end = Math.min(AccessorySlot.values().length, start + pageSize);
@@ -377,16 +392,16 @@ public final class AccessoryToolScreen extends Screen {
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - (item.isBlank() ? 10 : 98));
             if (!item.isBlank()) drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(slot.label() + "：" + item.name(), textWidth), textX, y + 4, item.isBlank() ? 0x7B8794 : 0xFFFFFF);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affixSummary(item), textWidth), textX, y + 17, 0xE7C766);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.isBlank() ? "评分 0" : currentScoreSummary(item), textWidth), textX, y + 30, 0x75D69C);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceGroupLabel(item) + " · " + sourceLabel(item), textWidth), textX, y + 43, 0x8FA2B8);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(slot.label() + "：" + item.name(), textWidth), textX, y + 4, item.isBlank() ? UiColors.BLANK : UiColors.PRIMARY);
+            drawAffixSummary(context, item, weapon, textX, y + 17, textWidth);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.isBlank() ? "评分 0" : currentScoreSummary(item), textWidth), textX, y + 30, UiColors.SUCCESS);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceGroupLabel(item) + " · " + sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
         }
 
         List<String> changes = controller.changeLog(weapon);
         int logY = rowsTop + Math.max(0, end - start) * ROW_HEIGHT + 2;
         if (!changes.isEmpty() && logY <= height - 34) {
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth("方案变化：" + String.join("；", changes), width - MARGIN * 2), MARGIN, logY, 0xC7A8FF);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth("方案变化：" + String.join("；", changes), width - MARGIN * 2), MARGIN, logY, UiColors.CHANGE);
         }
     }
 
@@ -440,7 +455,9 @@ public final class AccessoryToolScreen extends Screen {
 
     private String currentScoreSummary(AccessoryRecord item) {
         if (!controller.scoresReady()) return "评分待重算";
-        return weapon.label() + "评分 " + scoreValue(item, weapon);
+        Optional<LoadoutScore> score = controller.loadoutScore(weapon, session.variant());
+        return score.map(value -> weapon.label() + "套内贡献 " + format(value.accessoryScore(item.id())) + "分")
+            .orElse("评分待重算");
     }
 
     private String scoreValue(AccessoryRecord item, WeaponMode mode) {
@@ -464,6 +481,60 @@ public final class AccessoryToolScreen extends Screen {
             .map(affix -> affix.label() + " +" + format(affix.value()))
             .reduce((left, right) -> left + " · " + right)
             .orElse("无词条");
+    }
+
+    private void drawAffixSummary(
+        DrawContext context,
+        AccessoryRecord item,
+        WeaponMode mode,
+        int x,
+        int y,
+        int maxWidth
+    ) {
+        if (item.affixes().isEmpty()) {
+            context.drawTextWithShadow(textRenderer, "无词条", x, y, UiColors.DIM);
+            return;
+        }
+        int cursor = x;
+        int right = x + maxWidth;
+        for (int index = 0; index < item.affixes().size(); index++) {
+            AffixRecord affix = item.affixes().get(index);
+            boolean effective = mode == null ? affix.stat().combat() : AccessoryScorer.isEffective(affix.stat(), mode);
+            boolean oppositeMode = mode != null && affix.stat().combat() && !effective;
+            String segment = (index == 0 ? "" : " · ") + affix.label() + " +" + format(affix.value())
+                + (oppositeMode ? " [本模式不计]" : "");
+            int available = right - cursor;
+            if (available <= 0) break;
+            String visible = textRenderer.trimToWidth(segment, available);
+            int color = effective ? UiColors.PRIMARY : oppositeMode ? UiColors.MUTED : UiColors.DIM;
+            context.drawTextWithShadow(textRenderer, visible, cursor, y, color);
+            cursor += textRenderer.getWidth(visible);
+            if (!visible.equals(segment)) break;
+        }
+    }
+
+    private String effectiveAffixSummary(LoadoutScore score) {
+        if (!score.available()) return score.warning();
+        if (score.effectiveAffixTotals().isEmpty()) return "无";
+        return score.effectiveAffixTotals().entrySet().stream()
+            .map(entry -> shortStatLabel(entry.getKey()) + " +" + format(entry.getValue()))
+            .reduce((left, right) -> left + "、" + right)
+            .orElse("无");
+    }
+
+    private static String shortStatLabel(AffixStat stat) {
+        return switch (stat) {
+            case HUNTER_DAMAGE_MULTIPLIER -> "旅猎倍率";
+            case HUNTER_CRIT_CHANCE -> "暴击率";
+            case HUNTER_CRIT_DAMAGE -> "爆伤";
+            case BOW_MASTERY_MULTIPLIER -> "弓专精倍率";
+            case SWORD_MASTERY_MULTIPLIER -> "剑专精倍率";
+            case BOW_FINAL_DAMAGE -> "弓最终伤害";
+            case SWORD_FINAL_DAMAGE -> "剑最终伤害";
+            case BOW_EXTRA_DAMAGE -> "弓额外伤害";
+            case SWORD_EXTRA_DAMAGE -> "剑额外伤害";
+            case DAMAGE_REDUCTION, SNEAK_SPEED, OTHER -> stat.label();
+        };
     }
 
     private int pageCount(int itemCount) {
@@ -515,26 +586,35 @@ public final class AccessoryToolScreen extends Screen {
 
     private void confirmDelete(AccessoryRecord item) {
         if (client == null) return;
-        client.setScreen(new ConfirmScreen(confirmed -> {
+        client.setScreen(new AccessoryConfirmScreen("删除饰品？", List.of(
+            item.name() + " · " + item.quality().label() + " · " + item.slot().label() + " · +" + item.level(),
+            affixSummary(item)
+        ), confirmed -> {
             if (confirmed) controller.deleteAccessory(item.id());
             client.setScreen(new AccessoryToolScreen(controller, session));
-        }, Text.literal("删除饰品？"), Text.literal(item.name() + " · " + sourceLabel(item))));
+        }));
     }
 
     private void confirmClearAll() {
         if (client == null) return;
-        client.setScreen(new ConfirmScreen(confirmed -> {
+        client.setScreen(new AccessoryConfirmScreen("清空全部饰品？", List.of(
+            "待选库、复核队列和当前方案都会清空。",
+            "数据文件会立即写入空库，此操作无法撤销。"
+        ), confirmed -> {
             if (confirmed) controller.clearAll();
             client.setScreen(new AccessoryToolScreen(controller, session));
-        }, Text.literal("清空全部饰品？"), Text.literal("待选库、复核队列和当前方案都会清空，数据文件会立即写入空库。")));
+        }));
     }
 
     private void confirmStorageReset() {
         if (client == null) return;
-        client.setScreen(new ConfirmScreen(confirmed -> {
+        client.setScreen(new AccessoryConfirmScreen("备份并重建饰品库？", List.of(
+            "损坏原文件会先复制为 .bak。",
+            "确认后建立空库；未确认前不会覆盖原文件。"
+        ), confirmed -> {
             if (confirmed) controller.resetCorruptStorage();
             client.setScreen(new AccessoryToolScreen(controller, session));
-        }, Text.literal("备份并重建饰品库？"), Text.literal("损坏原文件会先复制为 .bak，然后建立空库。未确认前不会覆盖原文件。")));
+        }));
     }
 
     private static String format(double value) {

@@ -10,6 +10,7 @@ import com.murphypotato.simmc.travelhunter.domain.AccessorySlot;
 import com.murphypotato.simmc.travelhunter.domain.AccessorySource;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutAnalysis;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutResult;
+import com.murphypotato.simmc.travelhunter.domain.LoadoutScore;
 import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
 import com.murphypotato.simmc.travelhunter.domain.StabilityProfile;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
@@ -56,6 +57,7 @@ public final class ClientAccessoryController implements AutoCloseable {
     private final Map<String, String> transientSourceGroups = new HashMap<>();
     private final EnumMap<WeaponMode, LoadoutAnalysis> analyses = new EnumMap<>(WeaponMode.class);
     private final EnumMap<WeaponMode, Map<String, AccessoryScore>> scores = new EnumMap<>(WeaponMode.class);
+    private final EnumMap<WeaponMode, Map<PlanVariant, LoadoutScore>> loadoutScores = new EnumMap<>(WeaponMode.class);
     private final EnumMap<WeaponMode, List<String>> changeLogs = new EnumMap<>(WeaponMode.class);
     private final ExecutorService calculationExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "travel-hunter-loadout-calculator");
@@ -151,7 +153,12 @@ public final class ClientAccessoryController implements AutoCloseable {
     }
 
     public boolean scoresReady() {
-        return !plansDirty && scores.size() == WeaponMode.values().length;
+        return !plansDirty && scores.size() == WeaponMode.values().length
+            && loadoutScores.size() == WeaponMode.values().length;
+    }
+
+    public Optional<LoadoutScore> loadoutScore(WeaponMode weapon, PlanVariant variant) {
+        return Optional.ofNullable(loadoutScores.getOrDefault(weapon, Map.of()).get(variant));
     }
 
     public List<String> changeLog(WeaponMode weapon) {
@@ -313,6 +320,7 @@ public final class ClientAccessoryController implements AutoCloseable {
         transientSourceGroups.clear();
         analyses.clear();
         scores.clear();
+        loadoutScores.clear();
         changeLogs.clear();
         plansDirty = true;
         persist("已清空待选饰品库和复核队列");
@@ -328,6 +336,7 @@ public final class ClientAccessoryController implements AutoCloseable {
             transientSourceGroups.clear();
             analyses.clear();
             scores.clear();
+            loadoutScores.clear();
             changeLogs.clear();
             alwaysReview = false;
             plansDirty = true;
@@ -351,7 +360,11 @@ public final class ClientAccessoryController implements AutoCloseable {
                 LoadoutAnalysis sword = AccessoryCalculator.analyze(snapshot, WeaponMode.SWORD);
                 Map<String, AccessoryScore> bowScores = AccessoryScorer.scorePool(snapshot, bow.expected(), WeaponMode.BOW);
                 Map<String, AccessoryScore> swordScores = AccessoryScorer.scorePool(snapshot, sword.expected(), WeaponMode.SWORD);
-                client.execute(() -> applyCalculation(generation, bow, sword, bowScores, swordScores));
+                Map<PlanVariant, LoadoutScore> bowLoadoutScores = scoreLoadoutVariants(bow, WeaponMode.BOW);
+                Map<PlanVariant, LoadoutScore> swordLoadoutScores = scoreLoadoutVariants(sword, WeaponMode.SWORD);
+                client.execute(() -> applyCalculation(
+                    generation, bow, sword, bowScores, swordScores, bowLoadoutScores, swordLoadoutScores
+                ));
             } catch (RuntimeException error) {
                 client.execute(() -> applyCalculationFailure(generation, error));
             }
@@ -453,7 +466,9 @@ public final class ClientAccessoryController implements AutoCloseable {
         LoadoutAnalysis bow,
         LoadoutAnalysis sword,
         Map<String, AccessoryScore> bowScores,
-        Map<String, AccessoryScore> swordScores
+        Map<String, AccessoryScore> swordScores,
+        Map<PlanVariant, LoadoutScore> bowLoadoutScores,
+        Map<PlanVariant, LoadoutScore> swordLoadoutScores
     ) {
         if (generation != calculationGeneration) return;
         EnumMap<WeaponMode, LoadoutAnalysis> previous = new EnumMap<>(analyses);
@@ -461,6 +476,8 @@ public final class ClientAccessoryController implements AutoCloseable {
         analyses.put(WeaponMode.SWORD, sword);
         scores.put(WeaponMode.BOW, Map.copyOf(bowScores));
         scores.put(WeaponMode.SWORD, Map.copyOf(swordScores));
+        loadoutScores.put(WeaponMode.BOW, Map.copyOf(bowLoadoutScores));
+        loadoutScores.put(WeaponMode.SWORD, Map.copyOf(swordLoadoutScores));
         changeLogs.put(WeaponMode.BOW, buildChangeLog(previous.containsKey(WeaponMode.BOW) ? previous.get(WeaponMode.BOW).expected() : null, bow.expected()));
         changeLogs.put(WeaponMode.SWORD, buildChangeLog(previous.containsKey(WeaponMode.SWORD) ? previous.get(WeaponMode.SWORD).expected() : null, sword.expected()));
         calculating = false;
@@ -498,6 +515,16 @@ public final class ClientAccessoryController implements AutoCloseable {
         plansDirty = true;
         calculationGeneration++;
         calculating = false;
+    }
+
+    private static Map<PlanVariant, LoadoutScore> scoreLoadoutVariants(LoadoutAnalysis analysis, WeaponMode weapon) {
+        EnumMap<PlanVariant, LoadoutScore> result = new EnumMap<>(PlanVariant.class);
+        result.put(PlanVariant.EXPECTED, AccessoryScorer.scoreLoadout(analysis.expected(), weapon));
+        analysis.stable().ifPresent(loadout -> result.put(
+            PlanVariant.STABLE,
+            AccessoryScorer.scoreLoadout(loadout, weapon)
+        ));
+        return Map.copyOf(result);
     }
 
     private boolean persist(String successStatus) {

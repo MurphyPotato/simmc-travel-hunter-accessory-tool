@@ -21,8 +21,15 @@ public final class TooltipParser {
     );
     private static final Pattern SLOT_IN_TITLE = Pattern.compile("『(?<slot>主戒指|副戒指|主护符|副护符)』");
     private static final Pattern TITLE_LEVEL = Pattern.compile("\\+(?<level>[0-9]+)$");
-    private static final Pattern AFFIX_LINE = Pattern.compile(
-        "^\\s*『(?<label>[^』]+)』\\s*(?<value>\\+[0-9]+(?:\\.[0-9]+)?)\\s*$"
+    private static final String VALUE_EXPRESSION = "\\+[0-9]+(?:\\.[0-9]+)?";
+    private static final Pattern BRACKETED_VALUE_LAST = Pattern.compile(
+        "^\\s*『(?<label>[^』]+)』\\s*(?<value>" + VALUE_EXPRESSION + ")\\s*$"
+    );
+    private static final Pattern PLAIN_VALUE_LAST = Pattern.compile(
+        "^\\s*(?<label>\\S(?:.*?\\S)?)\\s+(?<value>" + VALUE_EXPRESSION + ")\\s*$"
+    );
+    private static final Pattern VALUE_FIRST = Pattern.compile(
+        "^\\s*(?<value>" + VALUE_EXPRESSION + ")\\s+(?<label>\\S(?:.*?\\S)?)\\s*$"
     );
     private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\+[0-9]+(?:\\.[0-9]+)?$");
     private static final Pattern SUSPICIOUS_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害倍率");
@@ -57,17 +64,17 @@ public final class TooltipParser {
         for (int index = 1; index < lines.size(); index++) {
             String line = lines.get(index);
             if (line.isBlank()) continue;
-            Matcher matcher = AFFIX_LINE.matcher(line);
-            if (!matcher.matches()) {
-                if (line.contains("『") || line.contains("』") || line.contains("+") || looksLikeCombat(line)) {
+            Optional<ParsedAffixLine> parsedLine = parseAffixLine(line);
+            if (parsedLine.isEmpty()) {
+                if (looksLikePotentialAttribute(line) || looksLikeCombat(line)) {
                     reasons.add("invalid-affix-line");
                     suspiciousLines.add(line);
                 }
                 continue;
             }
 
-            String label = matcher.group("label").strip();
-            String numeric = matcher.group("value");
+            String label = parsedLine.get().label();
+            String numeric = parsedLine.get().numericValue();
             if (!isValidNumericValue(numeric)) {
                 reasons.add("invalid-affix-value");
                 suspiciousLines.add(line);
@@ -156,7 +163,7 @@ public final class TooltipParser {
         if (!titleSignal) return false;
         return tooltipLines.stream()
             .skip(1)
-            .anyMatch(line -> line != null && AFFIX_LINE.matcher(line.strip()).matches());
+            .anyMatch(line -> line != null && parseAffixLine(line.strip()).isPresent());
     }
 
     private static Optional<AccessorySlot> detectSlot(String title) {
@@ -174,6 +181,37 @@ public final class TooltipParser {
         }
     }
 
+    private static Optional<ParsedAffixLine> parseAffixLine(String line) {
+        if (line == null || line.isBlank()) return Optional.empty();
+        for (Pattern pattern : List.of(BRACKETED_VALUE_LAST, PLAIN_VALUE_LAST, VALUE_FIRST)) {
+            Matcher matcher = pattern.matcher(line);
+            if (!matcher.matches()) continue;
+            String label = cleanAffixLabel(matcher.group("label"));
+            String value = matcher.group("value");
+            if (!label.isEmpty() && isValidNumericValue(value)) {
+                return Optional.of(new ParsedAffixLine(label, value));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static String cleanAffixLabel(String label) {
+        String result = label == null ? "" : label.strip();
+        if (result.length() >= 2 && result.charAt(0) == '『' && result.charAt(result.length() - 1) == '』') {
+            result = result.substring(1, result.length() - 1).strip();
+        }
+        return result;
+    }
+
+    private static boolean looksLikePotentialAttribute(String line) {
+        if (line == null || line.isBlank()) return false;
+        String stripped = line.strip();
+        if (stripped.matches("^" + VALUE_EXPRESSION + "$")) return false;
+        return stripped.contains("『") || stripped.contains("』")
+            || stripped.matches("^" + VALUE_EXPRESSION + "\\s+.+$")
+            || stripped.matches("^.+\\s+" + VALUE_EXPRESSION + "$");
+    }
+
     private static String extractName(String title) {
         int bracket = title.indexOf('『');
         String result = bracket >= 0 ? title.substring(0, bracket) : title;
@@ -182,5 +220,8 @@ public final class TooltipParser {
 
     private static List<String> unique(List<String> values) {
         return values.stream().distinct().toList();
+    }
+
+    private record ParsedAffixLine(String label, String numericValue) {
     }
 }

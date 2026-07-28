@@ -7,7 +7,8 @@
   "authors": ["MurphyPotato"],
   "contact": {
     "homepage": "https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool",
-    "sources": "https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool"
+    "sources": "https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool",
+    "issues": "https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues"
   },
   "license": "MIT",
   "environment": "client",

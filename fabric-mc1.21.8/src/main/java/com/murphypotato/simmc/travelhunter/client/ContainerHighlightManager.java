@@ -12,19 +12,16 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 
 public final class ContainerHighlightManager {
     private static final int BOW_COLOR = 0xFF45C7F0;
     private static final int SWORD_COLOR = 0xFFFF6B6B;
 
     private final ClientAccessoryController controller;
-    private final Set<Screen> attachedScreens = Collections.newSetFromMap(new WeakHashMap<>());
     private HighlightRequest request;
 
     public ContainerHighlightManager(ClientAccessoryController controller) {
@@ -33,7 +30,6 @@ public final class ContainerHighlightManager {
 
     public void attach(Screen screen) {
         if (!(screen instanceof HandledScreen<?> handled)) return;
-        if (!attachedScreens.add(screen)) return;
         ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, tickDelta) -> render(handled, context));
         ScreenEvents.remove(screen).register(removed -> {
             if (request != null && request.screen() == removed) request = null;

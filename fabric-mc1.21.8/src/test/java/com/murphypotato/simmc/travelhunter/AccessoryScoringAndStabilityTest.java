@@ -12,6 +12,7 @@ import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
 import com.murphypotato.simmc.travelhunter.domain.AffixStat;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutAnalysis;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutResult;
+import com.murphypotato.simmc.travelhunter.domain.LoadoutScore;
 import com.murphypotato.simmc.travelhunter.domain.RiskLevel;
 import com.murphypotato.simmc.travelhunter.domain.StabilityCalculator;
 import com.murphypotato.simmc.travelhunter.domain.StabilityProfile;
@@ -152,6 +153,43 @@ public final class AccessoryScoringAndStabilityTest {
         assertEquals(50, score.totalScore(), TOLERANCE);
         assertEquals(5, score.affixes().stream().mapToDouble(value -> value.expectedDamageContribution()).sum(), TOLERANCE);
         assertEquals(score.affixes().get(0).scorePoints(), score.affixes().get(1).scorePoints(), TOLERANCE);
+    }
+
+    @Test
+    void loadoutScoreUsesItsOwnCombinationAndAggregatesEffectiveAffixes() {
+        AccessoryRecord chance = item("chance", AccessorySlot.MAIN_RING,
+            stat(AffixStat.HUNTER_CRIT_CHANCE, 25),
+            stat(AffixStat.HUNTER_CRIT_CHANCE, 10));
+        AccessoryRecord damage = item("damage", AccessorySlot.SUB_RING,
+            stat(AffixStat.HUNTER_CRIT_DAMAGE, 0.5),
+            stat(AffixStat.BOW_EXTRA_DAMAGE, 5),
+            stat(AffixStat.SWORD_EXTRA_DAMAGE, 20));
+        LoadoutResult loadout = AccessoryCalculator.optimize(List.of(chance, damage), WeaponMode.BOW);
+
+        LoadoutScore score = AccessoryScorer.scoreLoadout(loadout, WeaponMode.BOW);
+        assertTrue(score.available());
+        assertEquals((loadout.breakdown().expected() - 10) * 10, score.totalScore(), TOLERANCE);
+        assertEquals(score.totalScore(), score.accessoryScores().values().stream().mapToDouble(Double::doubleValue).sum(), TOLERANCE);
+        assertEquals(35, score.effectiveAffixTotals().get(AffixStat.HUNTER_CRIT_CHANCE), TOLERANCE);
+        assertFalse(score.effectiveAffixTotals().containsKey(AffixStat.SWORD_EXTRA_DAMAGE));
+    }
+
+    @Test
+    void expectedAndStableVariantsReceiveIndependentLoadoutScores() {
+        AccessoryRecord burst = item("burst", AccessorySlot.MAIN_RING,
+            stat(AffixStat.HUNTER_CRIT_CHANCE, 5),
+            stat(AffixStat.HUNTER_CRIT_DAMAGE, 1.2));
+        AccessoryRecord steady = item("steady", AccessorySlot.MAIN_RING,
+            stat(AffixStat.HUNTER_DAMAGE_MULTIPLIER, 0.055));
+        LoadoutAnalysis analysis = AccessoryCalculator.analyze(List.of(burst, steady), WeaponMode.BOW);
+
+        LoadoutScore expected = AccessoryScorer.scoreLoadout(analysis.expected(), WeaponMode.BOW);
+        LoadoutScore stable = AccessoryScorer.scoreLoadout(analysis.stable().orElseThrow(), WeaponMode.BOW);
+        assertTrue(expected.accessoryScores().containsKey("burst"));
+        assertFalse(expected.accessoryScores().containsKey("steady"));
+        assertTrue(stable.accessoryScores().containsKey("steady"));
+        assertFalse(stable.accessoryScores().containsKey("burst"));
+        assertEquals((analysis.stable().orElseThrow().breakdown().expected() - 10) * 10, stable.totalScore(), TOLERANCE);
     }
 
     private static EnumMap<AccessorySlot, AccessoryRecord> set(AccessoryRecord... items) {

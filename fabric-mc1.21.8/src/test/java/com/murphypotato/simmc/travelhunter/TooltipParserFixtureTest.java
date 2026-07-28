@@ -145,6 +145,42 @@ public final class TooltipParserFixtureTest {
     }
 
     @Test
+    void parsesAllSupportedPropertyLayoutsAndPreservesUnknownValues() {
+        ParseResult result = PARSER.parse(List.of(
+            "神铸指环『主戒指』 +8",
+            "『旅猎暴击效果』 +0.36",
+            "方块交互距离 +1.58",
+            "+8.50 旅猎暴击概率",
+            "+0.07 剑专精伤害倍率"
+        ), "minecraft:diamond", source(), false);
+
+        assertTrue(result.accepted());
+        assertEquals(4, result.accessory().affixes().size());
+        assertEquals(AffixStat.OTHER, result.accessory().affixes().get(1).stat());
+        assertEquals("方块交互距离", result.accessory().affixes().get(1).label());
+        assertEquals(1.58, result.accessory().affixes().get(1).value(), 1e-9);
+        assertEquals(AffixStat.HUNTER_CRIT_CHANCE, result.accessory().affixes().get(2).stat());
+        assertEquals(AffixStat.SWORD_MASTERY_MULTIPLIER, result.accessory().affixes().get(3).stat());
+    }
+
+    @Test
+    void ignoresTitleEnhancementLoreSeparatorsAndTextWithoutNumericValue() {
+        ParseResult result = PARSER.parse(List.of(
+            "精工护符『副护符』 +5",
+            "----------------",
+            "这是一段饰品说明文字",
+            "+5",
+            "『旅猎伤害倍率』 +0.07",
+            "潜行速度 +0.10",
+            "+1.58 弓专精最终伤害"
+        ), "minecraft:diamond", source(), false);
+
+        assertTrue(result.accepted());
+        assertEquals(3, result.accessory().affixes().size());
+        assertTrue(result.accessory().affixes().stream().noneMatch(affix -> affix.label().contains("说明")));
+    }
+
+    @Test
     void confirmedSemanticCritChanceAliasIsRecognizedWithoutOcrAliases() {
         assertEquals(AffixStat.HUNTER_CRIT_CHANCE, AffixStat.fromLabel("暴击率").orElseThrow());
         assertTrue(AffixStat.fromLabel("旅猎暴击卒").isEmpty());
