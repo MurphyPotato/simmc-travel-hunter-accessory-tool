@@ -16,6 +16,9 @@
       "com.murphypotato.simmc.travelhunter.client.TravelHunterClient"
     ]
   },
+  "mixins": [
+    "simmc_travel_hunter_accessory_tool.client.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.17.3",
     "minecraft": "~1.21.8",

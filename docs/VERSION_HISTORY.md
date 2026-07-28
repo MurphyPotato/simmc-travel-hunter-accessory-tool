@@ -19,6 +19,8 @@ The isolated `fabric-mc1.21.8-rc2` branch lowers the Fabric Loader runtime floor
 
 The isolated `fabric-mc1.21.8-rc3` branch replaces Minecraft's single-frame global screen blur with a local translucent background in both tool screens. This fixes `Can only blur once per frame` crashes in modded render chains while preserving RC2 Loader compatibility and behavior.
 
+The isolated `fabric-mc1.21.8-rc4` branch preserves the original handled screen while the tool is open, safely restores it when the handler identity and sync ID remain valid, and highlights matching recommended slots after return. It also adds context-sensitive Shapley affix scores, ten-attack volatility warnings, an optional stable-output plan within 95% of the best expected damage, and a manually opened four-step help page. RC1-RC3 remain unchanged.
+
 v5 Windows and Android use separate storage locations but the same `travel-hunter-accessory-tool:v5/accessories` schema. Neither platform migrates v4 data.
 
 The original v1/v2 source referenced local tooltip screenshots for example buttons. Those screenshots are intentionally absent from the public source archive. Generated web assets, APKs, Gradle caches, SDK paths, OCR binaries, release keystores and passwords are excluded because they are build outputs or machine-local secrets.

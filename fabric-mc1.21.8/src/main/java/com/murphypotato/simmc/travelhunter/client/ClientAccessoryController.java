@@ -4,9 +4,14 @@ import com.murphypotato.simmc.travelhunter.domain.AccessoryCalculator;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryFingerprint;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryLibrary;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryRecord;
+import com.murphypotato.simmc.travelhunter.domain.AccessoryScore;
+import com.murphypotato.simmc.travelhunter.domain.AccessoryScorer;
 import com.murphypotato.simmc.travelhunter.domain.AccessorySlot;
 import com.murphypotato.simmc.travelhunter.domain.AccessorySource;
+import com.murphypotato.simmc.travelhunter.domain.LoadoutAnalysis;
 import com.murphypotato.simmc.travelhunter.domain.LoadoutResult;
+import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
+import com.murphypotato.simmc.travelhunter.domain.StabilityProfile;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import com.murphypotato.simmc.travelhunter.parser.ParseResult;
 import com.murphypotato.simmc.travelhunter.parser.TooltipParser;
@@ -48,7 +53,9 @@ public final class ClientAccessoryController implements AutoCloseable {
     private final List<ReviewEntry> reviewQueue = new ArrayList<>();
     private final Map<String, ItemStack> transientStacks = new HashMap<>();
     private final Map<String, String> transientSourceTitles = new HashMap<>();
-    private final EnumMap<WeaponMode, LoadoutResult> loadouts = new EnumMap<>(WeaponMode.class);
+    private final Map<String, String> transientSourceGroups = new HashMap<>();
+    private final EnumMap<WeaponMode, LoadoutAnalysis> analyses = new EnumMap<>(WeaponMode.class);
+    private final EnumMap<WeaponMode, Map<String, AccessoryScore>> scores = new EnumMap<>(WeaponMode.class);
     private final EnumMap<WeaponMode, List<String>> changeLogs = new EnumMap<>(WeaponMode.class);
     private final ExecutorService calculationExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "travel-hunter-loadout-calculator");
@@ -64,6 +71,7 @@ public final class ClientAccessoryController implements AutoCloseable {
     private String storageError = "";
     private String status = "等待扫描饰品";
     private long calculationGeneration;
+    private int captureSequence;
 
     public ClientAccessoryController(MinecraftClient client) {
         this.client = client;
@@ -123,7 +131,27 @@ public final class ClientAccessoryController implements AutoCloseable {
     }
 
     public Optional<LoadoutResult> loadout(WeaponMode weapon) {
-        return Optional.ofNullable(loadouts.get(weapon));
+        return analysis(weapon).map(LoadoutAnalysis::expected);
+    }
+
+    public Optional<LoadoutResult> loadout(WeaponMode weapon, PlanVariant variant) {
+        return analysis(weapon).map(value -> value.result(variant));
+    }
+
+    public Optional<LoadoutAnalysis> analysis(WeaponMode weapon) {
+        return Optional.ofNullable(analyses.get(weapon));
+    }
+
+    public Optional<StabilityProfile> stability(WeaponMode weapon, PlanVariant variant) {
+        return analysis(weapon).map(value -> value.stability(variant));
+    }
+
+    public Optional<AccessoryScore> score(AccessoryRecord accessory, WeaponMode weapon) {
+        return Optional.ofNullable(scores.getOrDefault(weapon, Map.of()).get(accessory.id()));
+    }
+
+    public boolean scoresReady() {
+        return !plansDirty && scores.size() == WeaponMode.values().length;
     }
 
     public List<String> changeLog(WeaponMode weapon) {
@@ -131,7 +159,11 @@ public final class ClientAccessoryController implements AutoCloseable {
     }
 
     public boolean selectedBy(AccessoryRecord accessory, WeaponMode weapon) {
-        LoadoutResult result = loadouts.get(weapon);
+        return selectedBy(accessory, weapon, PlanVariant.EXPECTED);
+    }
+
+    public boolean selectedBy(AccessoryRecord accessory, WeaponMode weapon, PlanVariant variant) {
+        LoadoutResult result = loadout(weapon, variant).orElse(null);
         return result != null && result.accessories().values().stream().anyMatch(item -> item.id().equals(accessory.id()));
     }
 
@@ -148,6 +180,26 @@ public final class ClientAccessoryController implements AutoCloseable {
         if (accessory.isBlank()) return "未上传该部位，使用空白占位";
         String title = transientSourceTitles.getOrDefault(accessory.id(), accessory.source().containerTitle());
         return title + " · " + accessory.source().slotLabel();
+    }
+
+    public String sourceGroupLabel(AccessoryRecord accessory) {
+        if (accessory.isBlank()) return "空白部位";
+        return transientSourceGroups.getOrDefault(accessory.id(), "历史来源");
+    }
+
+    public Optional<String> fingerprint(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || client.player == null || client.world == null) return Optional.empty();
+        try {
+            List<String> lines = stack.getTooltip(
+                Item.TooltipContext.create(client.world), client.player, TooltipType.BASIC
+            ).stream().map(Text::getString).toList();
+            if (!TooltipParser.mayBeAccessory(lines)) return Optional.empty();
+            String itemId = Registries.ITEM.getId(stack.getItem()).toString();
+            AccessorySource source = new AccessorySource("highlight", "当前页面", -1, "当前槽位");
+            return Optional.of(parser.parse(lines, itemId, source, false).accessory().fingerprint());
+        } catch (RuntimeException error) {
+            return Optional.empty();
+        }
     }
 
     public void setAlwaysReview(boolean value) {
@@ -168,6 +220,7 @@ public final class ClientAccessoryController implements AutoCloseable {
                 stacks.add(new CapturedStack(
                     stack,
                     new AccessorySource("inventory", "玩家物品栏", index, inventorySlotLabel(index)),
+                    "玩家物品栏",
                     "玩家物品栏"
                 ));
             }
@@ -179,13 +232,15 @@ public final class ClientAccessoryController implements AutoCloseable {
         if (client.player == null) return;
         PlayerInventory playerInventory = client.player.getInventory();
         String displayTitle = screen.getTitle().getString();
+        String sourceGroup = "本次会话容器 " + (++captureSequence) + " · " + displayTitle;
         List<CapturedStack> captured = new ArrayList<>();
         for (Slot slot : screen.getScreenHandler().slots) {
             if (slot.inventory == playerInventory || !slot.isEnabled() || !slot.hasStack()) continue;
             captured.add(new CapturedStack(
                 slot.getStack(),
                 new AccessorySource("container", "容器界面", slot.id, "容器槽位 " + slot.id),
-                displayTitle
+                displayTitle,
+                sourceGroup
             ));
         }
         capturedContainer = List.copyOf(captured);
@@ -207,8 +262,10 @@ public final class ClientAccessoryController implements AutoCloseable {
         String pendingId = entry.result().accessory().id();
         ItemStack stack = transientStacks.remove(pendingId);
         String displayTitle = transientSourceTitles.remove(pendingId);
+        String sourceGroup = transientSourceGroups.remove(pendingId);
         if (stack != null) transientStacks.put(result.accessory().id(), stack);
         if (displayTitle != null) transientSourceTitles.put(result.accessory().id(), displayTitle);
+        if (sourceGroup != null) transientSourceGroups.put(result.accessory().id(), sourceGroup);
         reviewQueue.removeIf(review -> review.id().equals(reviewId));
         markPlansDirty();
         persist("已确认并入库：" + result.accessory().name());
@@ -219,6 +276,7 @@ public final class ClientAccessoryController implements AutoCloseable {
             String pendingId = entry.result().accessory().id();
             transientStacks.remove(pendingId);
             transientSourceTitles.remove(pendingId);
+            transientSourceGroups.remove(pendingId);
         });
         reviewQueue.removeIf(review -> review.id().equals(reviewId));
         status = "已丢弃待复核记录";
@@ -242,6 +300,7 @@ public final class ClientAccessoryController implements AutoCloseable {
         if (!library.remove(id)) return;
         transientStacks.remove(id);
         transientSourceTitles.remove(id);
+        transientSourceGroups.remove(id);
         markPlansDirty();
         persist("已删除饰品");
     }
@@ -251,7 +310,9 @@ public final class ClientAccessoryController implements AutoCloseable {
         reviewQueue.clear();
         transientStacks.clear();
         transientSourceTitles.clear();
-        loadouts.clear();
+        transientSourceGroups.clear();
+        analyses.clear();
+        scores.clear();
         changeLogs.clear();
         plansDirty = true;
         persist("已清空待选饰品库和复核队列");
@@ -264,7 +325,9 @@ public final class ClientAccessoryController implements AutoCloseable {
             reviewQueue.clear();
             transientStacks.clear();
             transientSourceTitles.clear();
-            loadouts.clear();
+            transientSourceGroups.clear();
+            analyses.clear();
+            scores.clear();
             changeLogs.clear();
             alwaysReview = false;
             plansDirty = true;
@@ -284,9 +347,11 @@ public final class ClientAccessoryController implements AutoCloseable {
         status = "正在后台计算剑套和弓套";
         calculationExecutor.submit(() -> {
             try {
-                LoadoutResult bow = AccessoryCalculator.optimize(snapshot, WeaponMode.BOW);
-                LoadoutResult sword = AccessoryCalculator.optimize(snapshot, WeaponMode.SWORD);
-                client.execute(() -> applyCalculation(generation, bow, sword));
+                LoadoutAnalysis bow = AccessoryCalculator.analyze(snapshot, WeaponMode.BOW);
+                LoadoutAnalysis sword = AccessoryCalculator.analyze(snapshot, WeaponMode.SWORD);
+                Map<String, AccessoryScore> bowScores = AccessoryScorer.scorePool(snapshot, bow.expected(), WeaponMode.BOW);
+                Map<String, AccessoryScore> swordScores = AccessoryScorer.scorePool(snapshot, sword.expected(), WeaponMode.SWORD);
+                client.execute(() -> applyCalculation(generation, bow, sword, bowScores, swordScores));
             } catch (RuntimeException error) {
                 client.execute(() -> applyCalculationFailure(generation, error));
             }
@@ -315,6 +380,7 @@ public final class ClientAccessoryController implements AutoCloseable {
                     AccessoryLibrary.UpsertResult result = library.upsertScanned(parsed.accessory());
                     transientStacks.put(result.accessory().id(), captured.stack().copy());
                     transientSourceTitles.put(result.accessory().id(), captured.displayContainerTitle());
+                    transientSourceGroups.put(result.accessory().id(), captured.sourceGroupLabel());
                     accepted++;
                 } else {
                     putReview(parsed, captured);
@@ -357,6 +423,7 @@ public final class ClientAccessoryController implements AutoCloseable {
                 reviewQueue.set(index, new ReviewEntry(existing.id(), refreshed));
                 transientStacks.put(retained.id(), captured.stack().copy());
                 transientSourceTitles.put(retained.id(), captured.displayContainerTitle());
+                transientSourceGroups.put(retained.id(), captured.sourceGroupLabel());
                 return;
             }
         }
@@ -364,6 +431,7 @@ public final class ClientAccessoryController implements AutoCloseable {
         reviewQueue.add(new ReviewEntry(reviewId, parsed));
         transientStacks.put(parsed.accessory().id(), captured.stack().copy());
         transientSourceTitles.put(parsed.accessory().id(), captured.displayContainerTitle());
+        transientSourceGroups.put(parsed.accessory().id(), captured.sourceGroupLabel());
     }
 
     private void removeMatchingReviews(AccessoryRecord accepted) {
@@ -374,21 +442,31 @@ public final class ClientAccessoryController implements AutoCloseable {
             if (matches) {
                 transientStacks.remove(pending.id());
                 transientSourceTitles.remove(pending.id());
+                transientSourceGroups.remove(pending.id());
             }
             return matches;
         });
     }
 
-    private void applyCalculation(long generation, LoadoutResult bow, LoadoutResult sword) {
+    private void applyCalculation(
+        long generation,
+        LoadoutAnalysis bow,
+        LoadoutAnalysis sword,
+        Map<String, AccessoryScore> bowScores,
+        Map<String, AccessoryScore> swordScores
+    ) {
         if (generation != calculationGeneration) return;
-        EnumMap<WeaponMode, LoadoutResult> previous = new EnumMap<>(loadouts);
-        loadouts.put(WeaponMode.BOW, bow);
-        loadouts.put(WeaponMode.SWORD, sword);
-        changeLogs.put(WeaponMode.BOW, buildChangeLog(previous.get(WeaponMode.BOW), bow));
-        changeLogs.put(WeaponMode.SWORD, buildChangeLog(previous.get(WeaponMode.SWORD), sword));
+        EnumMap<WeaponMode, LoadoutAnalysis> previous = new EnumMap<>(analyses);
+        analyses.put(WeaponMode.BOW, bow);
+        analyses.put(WeaponMode.SWORD, sword);
+        scores.put(WeaponMode.BOW, Map.copyOf(bowScores));
+        scores.put(WeaponMode.SWORD, Map.copyOf(swordScores));
+        changeLogs.put(WeaponMode.BOW, buildChangeLog(previous.containsKey(WeaponMode.BOW) ? previous.get(WeaponMode.BOW).expected() : null, bow.expected()));
+        changeLogs.put(WeaponMode.SWORD, buildChangeLog(previous.containsKey(WeaponMode.SWORD) ? previous.get(WeaponMode.SWORD).expected() : null, sword.expected()));
         calculating = false;
         plansDirty = false;
-        status = "计算完成：弓套 " + format(bow.breakdown().expected()) + "，剑套 " + format(sword.breakdown().expected());
+        status = "计算完成：弓套 " + format(bow.expected().breakdown().expected())
+            + "，剑套 " + format(sword.expected().breakdown().expected());
     }
 
     private void applyCalculationFailure(long generation, RuntimeException error) {

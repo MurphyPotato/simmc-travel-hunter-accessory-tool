@@ -1,0 +1,157 @@
+package com.murphypotato.simmc.travelhunter.client;
+
+import com.murphypotato.simmc.travelhunter.domain.AccessoryRecord;
+import com.murphypotato.simmc.travelhunter.domain.AccessoryScore;
+import com.murphypotato.simmc.travelhunter.domain.AffixContribution;
+import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
+import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+public final class AccessoryScoreScreen extends Screen {
+    private static final int MARGIN = 10;
+    private static final int ROW_HEIGHT = 30;
+    private static final int BACKGROUND_COLOR = 0xD010141B;
+
+    private final ClientAccessoryController controller;
+    private final ToolSession session;
+    private final String accessoryId;
+    private final AccessoryRecord accessory;
+    private int page;
+    private int pageSize;
+    private int rowsTop;
+    private ItemStack hoveredStack = ItemStack.EMPTY;
+
+    public AccessoryScoreScreen(ClientAccessoryController controller, ToolSession session, String accessoryId) {
+        super(Text.literal("饰品评分详情"));
+        this.controller = controller;
+        this.session = session;
+        this.accessoryId = accessoryId;
+        this.accessory = controller.findAccessory(accessoryId).orElseThrow();
+    }
+
+    @Override
+    protected void init() {
+        clearChildren();
+        addDrawableChild(ButtonWidget.builder(Text.literal("返回工具"), button -> close())
+            .dimensions(MARGIN, 18, 72, 20).build());
+        ButtonWidget bow = ButtonWidget.builder(Text.literal("弓评分"), button -> switchWeapon(WeaponMode.BOW))
+            .dimensions(width - MARGIN - 104, 18, 50, 20).build();
+        bow.active = session.weapon() != WeaponMode.BOW;
+        addDrawableChild(bow);
+        ButtonWidget sword = ButtonWidget.builder(Text.literal("剑评分"), button -> switchWeapon(WeaponMode.SWORD))
+            .dimensions(width - MARGIN - 50, 18, 50, 20).build();
+        sword.active = session.weapon() != WeaponMode.SWORD;
+        addDrawableChild(sword);
+
+        rowsTop = 94;
+        pageSize = Math.max(1, (height - rowsTop - 30) / ROW_HEIGHT);
+        int pages = Math.max(1, (accessory.affixes().size() + pageSize - 1) / pageSize);
+        page = Math.min(page, pages - 1);
+        if (pages > 1) {
+            ButtonWidget previous = ButtonWidget.builder(Text.literal("<"), button -> {
+                page--;
+                clearAndInit();
+            }).dimensions(width / 2 - 48, height - 24, 40, 20).build();
+            previous.active = page > 0;
+            addDrawableChild(previous);
+            ButtonWidget next = ButtonWidget.builder(Text.literal(">"), button -> {
+                page++;
+                clearAndInit();
+            }).dimensions(width / 2 + 8, height - 24, 40, 20).build();
+            next.active = page + 1 < pages;
+            addDrawableChild(next);
+        }
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        context.fill(0, 0, width, height, BACKGROUND_COLOR);
+        hoveredStack = ItemStack.EMPTY;
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 5, 0xFFFFFF);
+        ItemStack stack = controller.displayStack(accessory);
+        if (!stack.isEmpty()) {
+            context.drawItem(stack, MARGIN, 48);
+            if (mouseX >= MARGIN && mouseX < MARGIN + 18 && mouseY >= 48 && mouseY < 66) hoveredStack = stack;
+        }
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(accessory.name() + " · " + accessory.slot().label() + " · +" + accessory.level(), width - 48), 34, 48, 0xFFFFFF);
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, 0x8FA2B8);
+
+        Optional<AccessoryScore> scoreOptional = controller.score(accessory, session.weapon());
+        if (scoreOptional.isEmpty() || controller.plansDirty()) {
+            context.drawTextWithShadow(textRenderer, "评分待重算：返回工具后点击“计算并替换”", MARGIN, 78, 0xFFB45C);
+        } else {
+            AccessoryScore score = scoreOptional.get();
+            String summary = session.weapon().label() + "总评分 " + format(score.totalScore()) + "分"
+                + " · 替换后期望 " + format(score.expectedWhenEquipped())
+                + " · 距最优 " + signed(score.gapToBest());
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(summary, width - MARGIN * 2), MARGIN, 78, score.available() ? 0x75D69C : 0xFF7373);
+            if (!score.warning().isEmpty()) {
+                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(score.warning(), width - MARGIN * 2), MARGIN, 88, 0xFF7373);
+            }
+        }
+
+        Map<String, AffixContribution> contributions = contributionMap(scoreOptional.orElse(null));
+        int start = Math.min(accessory.affixes().size(), page * pageSize);
+        int end = Math.min(accessory.affixes().size(), start + pageSize);
+        for (int index = start; index < end; index++) {
+            AffixRecord affix = accessory.affixes().get(index);
+            AffixContribution contribution = contributions.get(affix.id());
+            int y = rowsTop + (index - start) * ROW_HEIGHT;
+            context.fill(MARGIN, y, width - MARGIN, y + ROW_HEIGHT - 2, index % 2 == 0 ? 0x8A131820 : 0x8A1A202A);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affix.label() + " +" + format(affix.value()), width - MARGIN * 2), MARGIN + 5, y + 4, 0xE7C766);
+            String detail;
+            int color;
+            if (contribution == null) {
+                detail = "评分待重算";
+                color = 0xFFB45C;
+            } else if (!contribution.effective()) {
+                detail = "本模式不计伤害评分";
+                color = 0x8FA2B8;
+            } else {
+                detail = format(contribution.scorePoints()) + "分 · 期望伤害贡献 " + signed(contribution.expectedDamageContribution());
+                color = 0x75D69C;
+            }
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(detail, width - MARGIN * 2 - 10), MARGIN + 5, y + 17, color);
+        }
+        if (accessory.affixes().isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer, "该饰品没有词条", width / 2, rowsTop + 8, 0x8FA2B8);
+        }
+        super.render(context, mouseX, mouseY, delta);
+        if (!hoveredStack.isEmpty()) context.drawItemTooltip(textRenderer, hoveredStack, mouseX, mouseY);
+    }
+
+    private void switchWeapon(WeaponMode weapon) {
+        session.setWeapon(weapon);
+        clearAndInit();
+    }
+
+    private static Map<String, AffixContribution> contributionMap(AccessoryScore score) {
+        if (score == null) return Map.of();
+        Map<String, AffixContribution> result = new HashMap<>();
+        for (AffixContribution contribution : score.affixes()) result.put(contribution.affixId(), contribution);
+        return result;
+    }
+
+    @Override
+    public void close() {
+        if (client != null) client.setScreen(new AccessoryToolScreen(controller, session));
+    }
+
+    private static String signed(double value) {
+        return (value > 0 ? "+" : "") + format(value);
+    }
+
+    private static String format(double value) {
+        return BigDecimal.valueOf(value).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+}

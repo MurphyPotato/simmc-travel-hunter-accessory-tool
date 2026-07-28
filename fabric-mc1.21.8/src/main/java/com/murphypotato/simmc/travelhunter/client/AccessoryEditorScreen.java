@@ -20,6 +20,7 @@ public final class AccessoryEditorScreen extends Screen {
     private static final int BACKGROUND_COLOR = 0xD010141B;
 
     private final ClientAccessoryController controller;
+    private final ToolSession session;
     private final String targetId;
     private final boolean reviewMode;
     private final AccessoryRecord original;
@@ -37,9 +38,10 @@ public final class AccessoryEditorScreen extends Screen {
     private int affixRowsTop;
     private String errorMessage = "";
 
-    public AccessoryEditorScreen(ClientAccessoryController controller, String targetId, boolean reviewMode) {
+    public AccessoryEditorScreen(ClientAccessoryController controller, ToolSession session, String targetId, boolean reviewMode) {
         super(Text.literal(reviewMode ? "复核饰品" : "编辑饰品"));
         this.controller = controller;
+        this.session = session;
         this.targetId = targetId;
         this.reviewMode = reviewMode;
         ReviewEntry review = reviewMode ? controller.findReview(targetId).orElseThrow() : null;
@@ -195,7 +197,7 @@ public final class AccessoryEditorScreen extends Screen {
         AccessoryRecord edited = original.withEditedFields(name, slot, quality, level, parsedAffixes);
         if (reviewMode) controller.confirmReview(targetId, edited);
         else controller.updateAccessory(edited);
-        if (client != null) client.setScreen(new AccessoryToolScreen(controller));
+        if (client != null) client.setScreen(new AccessoryToolScreen(controller, session));
     }
 
     @Override
@@ -217,7 +219,7 @@ public final class AccessoryEditorScreen extends Screen {
 
     @Override
     public void close() {
-        if (client != null) client.setScreen(new AccessoryToolScreen(controller));
+        if (client != null) client.setScreen(new AccessoryToolScreen(controller, session));
     }
 
     private int parseLevelOrZero() {

@@ -5,11 +5,19 @@ import net.minecraft.item.ItemStack;
 
 import java.util.Objects;
 
-public record CapturedStack(ItemStack stack, AccessorySource source, String displayContainerTitle) {
+public record CapturedStack(
+    ItemStack stack,
+    AccessorySource source,
+    String displayContainerTitle,
+    String sourceGroupLabel
+) {
     public CapturedStack {
         stack = stack.copy();
         displayContainerTitle = Objects.requireNonNullElse(displayContainerTitle, source.containerTitle()).strip();
         if (displayContainerTitle.isEmpty()) displayContainerTitle = source.containerTitle();
         if (displayContainerTitle.length() > 200) displayContainerTitle = displayContainerTitle.substring(0, 200);
+        sourceGroupLabel = Objects.requireNonNullElse(sourceGroupLabel, displayContainerTitle).strip();
+        if (sourceGroupLabel.isEmpty()) sourceGroupLabel = displayContainerTitle;
+        if (sourceGroupLabel.length() > 220) sourceGroupLabel = sourceGroupLabel.substring(0, 220);
     }
 }

@@ -15,7 +15,12 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 public final class TravelHunterClient implements ClientModInitializer {
     private static final String OPEN_KEY = "key.simmc_travel_hunter_accessory_tool.open";
@@ -23,11 +28,15 @@ public final class TravelHunterClient implements ClientModInitializer {
 
     private KeyBinding openKey;
     private ClientAccessoryController controller;
+    private ContainerHighlightManager highlighter;
+    private final ToolPreviewSelection previewSelection = new ToolPreviewSelection();
+    private final Set<Screen> keyHandledScreens = Collections.newSetFromMap(new WeakHashMap<>());
 
     @Override
     public void onInitializeClient() {
         MinecraftClient client = MinecraftClient.getInstance();
         controller = new ClientAccessoryController(client);
+        highlighter = new ContainerHighlightManager(controller);
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             OPEN_KEY,
             InputUtil.Type.KEYSYM,
@@ -43,26 +52,35 @@ public final class TravelHunterClient implements ClientModInitializer {
 
     private void onEndTick(MinecraftClient client) {
         while (openKey.wasPressed()) {
-            if (client.currentScreen == null) openTool(client);
+            if (client.currentScreen == null) openTool(client, ToolSession.world(highlighter, previewSelection));
         }
     }
 
     private void registerScreenKeyHandler() {
-        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) ->
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            highlighter.attach(screen);
+            if (!keyHandledScreens.add(screen)) return;
             ScreenKeyboardEvents.allowKeyPress(screen).register((current, keyCode, scanCode, modifiers) -> {
                 if (!openKey.matchesKey(keyCode, scanCode)) return true;
                 if (current instanceof AccessoryToolScreen || current instanceof AccessoryEditorScreen) return true;
                 if (current instanceof HandledScreen<?> handled) {
-                    boolean capturedContainer = !(current instanceof InventoryScreen);
-                    if (capturedContainer) controller.captureContainer(handled);
-                    current.close();
-                    if (capturedContainer) controller.scanCapturedContainer();
-                    openTool(client);
+                    if (!handled.getScreenHandler().getCursorStack().isEmpty()) {
+                        client.inGameHud.setOverlayMessage(Text.literal("请先放下鼠标上的物品再打开工具"), false);
+                        return false;
+                    }
+                    ToolSession session = ToolSession.handled(handled, highlighter, previewSelection);
+                    if (current instanceof InventoryScreen) {
+                        controller.scanInventory();
+                    } else {
+                        controller.captureContainer(handled);
+                        controller.scanCapturedContainer();
+                    }
+                    client.execute(() -> openTool(client, session));
                     return false;
                 }
                 return true;
-            })
-        );
+            });
+        });
     }
 
     private void registerClientCommand() {
@@ -70,15 +88,15 @@ public final class TravelHunterClient implements ClientModInitializer {
             dispatcher.register(ClientCommandManager.literal("travelhunteraccessories")
                 .executes(context -> {
                     MinecraftClient client = MinecraftClient.getInstance();
-                    client.execute(() -> openTool(client));
+                    client.execute(() -> openTool(client, ToolSession.world(highlighter, previewSelection)));
                     return Command.SINGLE_SUCCESS;
                 }))
         );
     }
 
-    private void openTool(MinecraftClient client) {
+    private void openTool(MinecraftClient client, ToolSession session) {
         Screen current = client.currentScreen;
         if (current instanceof AccessoryToolScreen || current instanceof AccessoryEditorScreen) return;
-        client.setScreen(new AccessoryToolScreen(controller));
+        client.setScreen(new AccessoryToolScreen(controller, session));
     }
 }
