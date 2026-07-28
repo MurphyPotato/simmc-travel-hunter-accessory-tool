@@ -94,6 +94,7 @@ function verifySourceBoundaries() {
     "AccessoryEditorScreen.java",
     "AccessoryHelpScreen.java",
     "AccessoryScoreScreen.java",
+    "AccessoryDetailScreen.java",
     "AccessoryConfirmScreen.java",
     "AccessoryAboutScreen.java",
     "VolatilityHelpScreen.java",

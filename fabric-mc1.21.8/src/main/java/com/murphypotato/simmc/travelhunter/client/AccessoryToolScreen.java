@@ -181,8 +181,10 @@ public final class AccessoryToolScreen extends Screen {
             AccessoryRecord item = items.get(index);
             int y = rowsTop + (index - start) * ROW_HEIGHT;
             addDrawableChild(ButtonWidget.builder(Text.literal("改"), button -> openEditor(item))
+                .dimensions(width - MARGIN - 154, y + 18, 34, 20).build());
+            addDrawableChild(ButtonWidget.builder(Text.literal("详情"), button -> openDetail(item, null))
                 .dimensions(width - MARGIN - 116, y + 18, 34, 20).build());
-            ButtonWidget score = ButtonWidget.builder(Text.literal("评分"), button -> openScore(item))
+            ButtonWidget score = ButtonWidget.builder(Text.literal("评分"), button -> openScore(item, false))
                 .dimensions(width - MARGIN - 78, y + 18, 40, 20).build();
             score.active = controller.scoresReady();
             addDrawableChild(score);
@@ -199,11 +201,13 @@ public final class AccessoryToolScreen extends Screen {
         int y = contentTop + 17;
         boolean hasStable = hasStableVariant();
         if (hasStable) {
+            boolean compact = width < 300;
+            int variantWidth = compact ? 48 : 56;
             ButtonWidget expected = ButtonWidget.builder(Text.literal("最高期望"), button -> {
                 session.setVariant(PlanVariant.EXPECTED);
                 planPage = 0;
                 clearAndInit();
-            }).dimensions(MARGIN, y, 56, 20).build();
+            }).dimensions(MARGIN, y, variantWidth, 20).build();
             expected.active = session.variant() != PlanVariant.EXPECTED;
             addDrawableChild(expected);
 
@@ -211,7 +215,7 @@ public final class AccessoryToolScreen extends Screen {
                 session.setVariant(PlanVariant.STABLE);
                 planPage = 0;
                 clearAndInit();
-            }).dimensions(MARGIN + 60, y, 56, 20).build();
+            }).dimensions(MARGIN + variantWidth + 4, y, variantWidth, 20).build();
             stable.active = session.variant() != PlanVariant.STABLE;
             addDrawableChild(stable);
         }
@@ -224,9 +228,11 @@ public final class AccessoryToolScreen extends Screen {
             .dimensions(width - MARGIN - 44, y, 44, 20).build();
         sword.active = weapon != WeaponMode.SWORD;
         addDrawableChild(sword);
-        addDrawableChild(ButtonWidget.builder(Text.literal("?"), button -> {
+        int detailWidth = width < 300 ? 20 : 44;
+        String detailLabel = width < 300 ? "?" : "明细 ?";
+        addDrawableChild(ButtonWidget.builder(Text.literal(detailLabel), button -> {
             if (client != null) client.setScreen(new VolatilityHelpScreen(controller, session));
-        }).dimensions(width - MARGIN - 116, y, 20, 20).build());
+        }).dimensions(width - MARGIN - 96 - detailWidth, y, detailWidth, 20).build());
 
         Optional<LoadoutResult> result = controller.loadout(weapon, session.variant());
         if (result.isEmpty()) return;
@@ -240,8 +246,10 @@ public final class AccessoryToolScreen extends Screen {
             if (item.isBlank()) continue;
             int yRow = rowsTop + (index - start) * ROW_HEIGHT;
             addDrawableChild(ButtonWidget.builder(Text.literal("编辑"), button -> openEditor(item))
+                .dimensions(width - MARGIN - 126, yRow + 18, 38, 20).build());
+            addDrawableChild(ButtonWidget.builder(Text.literal("详情"), button -> openDetail(item, weapon))
                 .dimensions(width - MARGIN - 84, yRow + 18, 38, 20).build());
-            ButtonWidget score = ButtonWidget.builder(Text.literal("评分"), button -> openScore(item))
+            ButtonWidget score = ButtonWidget.builder(Text.literal("评分"), button -> openScore(item, true))
                 .dimensions(width - MARGIN - 42, yRow + 18, 38, 20).build();
             score.active = controller.scoresReady();
             addDrawableChild(score);
@@ -336,7 +344,7 @@ public final class AccessoryToolScreen extends Screen {
             drawRowBackground(context, y, index);
             drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
             int textX = MARGIN + 27;
-            int textWidth = Math.max(40, width - textX - 130);
+            int textWidth = Math.max(40, width - textX - 168);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " +" + item.level() + selectionMarker(item), textWidth), textX, y + 4, UiColors.PRIMARY);
             drawAffixSummary(context, item, null, textX, y + 17, textWidth);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(scoreSummary(item), textWidth), textX, y + 30, controller.scoresReady() ? UiColors.SUCCESS : UiColors.WARNING);
@@ -390,7 +398,7 @@ public final class AccessoryToolScreen extends Screen {
             int y = rowsTop + (index - start) * ROW_HEIGHT;
             drawRowBackground(context, y, index);
             int textX = MARGIN + 27;
-            int textWidth = Math.max(40, width - textX - (item.isBlank() ? 10 : 98));
+            int textWidth = Math.max(40, width - textX - (item.isBlank() ? 10 : 140));
             if (!item.isBlank()) drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(slot.label() + "：" + item.name(), textWidth), textX, y + 4, item.isBlank() ? UiColors.BLANK : UiColors.PRIMARY);
             drawAffixSummary(context, item, weapon, textX, y + 17, textWidth);
@@ -566,8 +574,12 @@ public final class AccessoryToolScreen extends Screen {
         if (client != null) client.setScreen(new AccessoryEditorScreen(controller, session, item.id(), false));
     }
 
-    private void openScore(AccessoryRecord item) {
-        if (client != null) client.setScreen(new AccessoryScoreScreen(controller, session, item.id()));
+    private void openDetail(AccessoryRecord item, WeaponMode mode) {
+        if (client != null) client.setScreen(new AccessoryDetailScreen(controller, session, item.id(), mode));
+    }
+
+    private void openScore(AccessoryRecord item, boolean loadoutContext) {
+        if (client != null) client.setScreen(new AccessoryScoreScreen(controller, session, item.id(), loadoutContext));
     }
 
     private String signature() {

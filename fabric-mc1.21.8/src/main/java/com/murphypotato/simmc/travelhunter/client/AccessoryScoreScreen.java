@@ -5,6 +5,7 @@ import com.murphypotato.simmc.travelhunter.domain.AccessoryScore;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryScorer;
 import com.murphypotato.simmc.travelhunter.domain.AffixContribution;
 import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
+import com.murphypotato.simmc.travelhunter.domain.LoadoutScore;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -26,17 +27,24 @@ public final class AccessoryScoreScreen extends Screen {
     private final ToolSession session;
     private final String accessoryId;
     private final AccessoryRecord accessory;
+    private final boolean loadoutContext;
     private int page;
     private int pageSize;
     private int rowsTop;
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
-    public AccessoryScoreScreen(ClientAccessoryController controller, ToolSession session, String accessoryId) {
-        super(Text.literal("饰品评分详情"));
+    public AccessoryScoreScreen(
+        ClientAccessoryController controller,
+        ToolSession session,
+        String accessoryId,
+        boolean loadoutContext
+    ) {
+        super(Text.literal(loadoutContext ? "方案内评分详情" : "饰品替换评分详情"));
         this.controller = controller;
         this.session = session;
         this.accessoryId = accessoryId;
         this.accessory = controller.findAccessory(accessoryId).orElseThrow();
+        this.loadoutContext = loadoutContext;
     }
 
     @Override
@@ -53,7 +61,7 @@ public final class AccessoryScoreScreen extends Screen {
         sword.active = session.weapon() != WeaponMode.SWORD;
         addDrawableChild(sword);
 
-        rowsTop = 94;
+        rowsTop = 104;
         pageSize = Math.max(1, (height - rowsTop - 30) / ROW_HEIGHT);
         int pages = Math.max(1, (accessory.affixes().size() + pageSize - 1) / pageSize);
         page = Math.min(page, pages - 1);
@@ -86,9 +94,26 @@ public final class AccessoryScoreScreen extends Screen {
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(accessory.name() + " · " + accessory.slot().label() + " · +" + accessory.level(), width - 48), 34, 48, UiColors.PRIMARY);
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, UiColors.MUTED);
 
-        Optional<AccessoryScore> scoreOptional = controller.score(accessory, session.weapon());
-        if (scoreOptional.isEmpty() || controller.plansDirty()) {
+        Optional<AccessoryScore> scoreOptional = loadoutContext
+            ? Optional.empty()
+            : controller.score(accessory, session.weapon());
+        Optional<LoadoutScore> loadoutScore = loadoutContext && !controller.plansDirty()
+            ? controller.loadoutScore(session.weapon(), session.variant())
+            : Optional.empty();
+        if ((loadoutContext ? loadoutScore.isEmpty() : scoreOptional.isEmpty()) || controller.plansDirty()) {
             context.drawTextWithShadow(textRenderer, "评分待重算：返回工具后点击“计算并替换”", MARGIN, 78, UiColors.WARNING);
+        } else if (loadoutContext) {
+            LoadoutScore score = loadoutScore.orElseThrow();
+            double expected = controller.loadout(session.weapon(), session.variant())
+                .map(value -> value.breakdown().expected()).orElse(10.0);
+            String summary = session.weapon().label() + " · " + session.variant().label()
+                + " · 套内贡献 " + format(score.accessoryScore(accessory.id())) + "分"
+                + " · 套装期望 " + format(expected);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(summary, width - MARGIN * 2), MARGIN, 78,
+                score.available() ? UiColors.SUCCESS : UiColors.ERROR);
+            if (!score.warning().isEmpty()) {
+                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(score.warning(), width - MARGIN * 2), MARGIN, 90, UiColors.ERROR);
+            }
         } else {
             AccessoryScore score = scoreOptional.get();
             String summary = session.weapon().label() + "总评分 " + format(score.totalScore()) + "分"
@@ -100,7 +125,9 @@ public final class AccessoryScoreScreen extends Screen {
             }
         }
 
-        Map<String, AffixContribution> contributions = contributionMap(scoreOptional.orElse(null));
+        Map<String, AffixContribution> contributions = loadoutContext
+            ? contributionMap(loadoutScore.map(LoadoutScore::affixes).orElse(List.of()))
+            : contributionMap(scoreOptional.map(AccessoryScore::affixes).orElse(List.of()));
         int start = Math.min(accessory.affixes().size(), page * pageSize);
         int end = Math.min(accessory.affixes().size(), start + pageSize);
         for (int index = start; index < end; index++) {
@@ -136,10 +163,9 @@ public final class AccessoryScoreScreen extends Screen {
         clearAndInit();
     }
 
-    private static Map<String, AffixContribution> contributionMap(AccessoryScore score) {
-        if (score == null) return Map.of();
+    private static Map<String, AffixContribution> contributionMap(List<AffixContribution> contributions) {
         Map<String, AffixContribution> result = new HashMap<>();
-        for (AffixContribution contribution : score.affixes()) result.put(contribution.affixId(), contribution);
+        for (AffixContribution contribution : contributions) result.put(contribution.affixId(), contribution);
         return result;
     }
 

@@ -33,6 +33,9 @@ public final class TooltipParser {
     );
     private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\+[0-9]+(?:\\.[0-9]+)?$");
     private static final Pattern SUSPICIOUS_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害倍率");
+    private static final Pattern NARRATIVE_LABEL = Pattern.compile(
+        "[，。！？：；,!?;:]|^(?:每|当|若|如果|在).*$|.*(?:提高|增加|获得|触发|持续|最多|生效).*$"
+    );
 
     public ParseResult parse(
         List<String> tooltipLines,
@@ -66,7 +69,7 @@ public final class TooltipParser {
             if (line.isBlank()) continue;
             Optional<ParsedAffixLine> parsedLine = parseAffixLine(line);
             if (parsedLine.isEmpty()) {
-                if (looksLikePotentialAttribute(line) || looksLikeCombat(line)) {
+                if (!looksLikeNumericLore(line) && (looksLikePotentialAttribute(line) || looksLikeCombat(line))) {
                     reasons.add("invalid-affix-line");
                     suspiciousLines.add(line);
                 }
@@ -188,7 +191,8 @@ public final class TooltipParser {
             if (!matcher.matches()) continue;
             String label = cleanAffixLabel(matcher.group("label"));
             String value = matcher.group("value");
-            if (!label.isEmpty() && isValidNumericValue(value)) {
+            boolean explicitProperty = pattern == BRACKETED_VALUE_LAST;
+            if (!label.isEmpty() && (explicitProperty || looksLikePropertyLabel(label)) && isValidNumericValue(value)) {
                 return Optional.of(new ParsedAffixLine(label, value));
             }
         }
@@ -210,6 +214,20 @@ public final class TooltipParser {
         return stripped.contains("『") || stripped.contains("』")
             || stripped.matches("^" + VALUE_EXPRESSION + "\\s+.+$")
             || stripped.matches("^.+\\s+" + VALUE_EXPRESSION + "$");
+    }
+
+    private static boolean looksLikePropertyLabel(String label) {
+        String value = label == null ? "" : label.strip();
+        return !value.isEmpty() && value.length() <= 24 && !NARRATIVE_LABEL.matcher(value).find();
+    }
+
+    private static boolean looksLikeNumericLore(String line) {
+        if (line == null) return false;
+        for (Pattern pattern : List.of(PLAIN_VALUE_LAST, VALUE_FIRST)) {
+            Matcher matcher = pattern.matcher(line);
+            if (matcher.matches() && !looksLikePropertyLabel(cleanAffixLabel(matcher.group("label")))) return true;
+        }
+        return false;
     }
 
     private static String extractName(String title) {
