@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public enum AffixStat {
     @SerializedName("hunterDamageMultiplier")
-    HUNTER_DAMAGE_MULTIPLIER("hunterDamageMultiplier", "旅猎伤害加成倍率", true, 0.02, 0.07,
+    HUNTER_DAMAGE_MULTIPLIER("hunterDamageMultiplier", "旅猎伤害加成倍率", true, 0.02, 0.10,
         "旅猎伤害加成倍率", "旅猎伤害倍率", "旅猎倍率"),
     @SerializedName("hunterCritChance")
     HUNTER_CRIT_CHANCE("hunterCritChance", "旅猎暴击概率", true, 1.0, 200.0,
@@ -102,6 +102,8 @@ public enum AffixStat {
 
     private static String format(double value) {
         if (value == Math.rint(value)) return Long.toString((long) value);
-        return Double.toString(value);
+        java.math.BigDecimal decimal = java.math.BigDecimal.valueOf(value).stripTrailingZeros();
+        if (value > 0 && value < 1 && decimal.scale() < 2) decimal = decimal.setScale(2);
+        return decimal.toPlainString();
     }
 }

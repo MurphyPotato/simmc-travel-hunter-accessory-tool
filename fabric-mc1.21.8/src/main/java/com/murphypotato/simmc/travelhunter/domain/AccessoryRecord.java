@@ -49,6 +49,10 @@ public record AccessoryRecord(
         return new AccessoryRecord(nextId, nextFingerprint, name, slot, quality, level, affixes, itemId, source);
     }
 
+    public AccessoryRecord withSource(AccessorySource nextSource) {
+        return new AccessoryRecord(id, fingerprint, name, slot, quality, level, affixes, itemId, nextSource);
+    }
+
     public AccessoryRecord withEditedFields(
         String nextName,
         AccessorySlot nextSlot,

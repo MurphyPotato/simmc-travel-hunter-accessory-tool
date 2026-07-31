@@ -3,6 +3,7 @@ package com.murphypotato.simmc.travelhunter.parser;
 import com.murphypotato.simmc.travelhunter.domain.AccessoryRecord;
 
 import java.util.List;
+import java.util.ArrayList;
 
 public record ParseResult(
     AccessoryRecord accessory,
@@ -25,6 +26,19 @@ public record ParseResult(
 
     public List<String> reasonMessages() {
         return reasons.stream().map(ParseResult::reasonMessage).toList();
+    }
+
+    public List<String> reviewMessages() {
+        List<String> messages = new ArrayList<>();
+        accessory.affixes().stream()
+            .map(affix -> affix.warning())
+            .filter(warning -> warning != null && !warning.isBlank())
+            .forEach(messages::add);
+        reasons.stream()
+            .filter(reason -> !reason.equals("value-outside-advisory-range") && !reason.equals("unknown-combat-affix"))
+            .map(ParseResult::reasonMessage)
+            .forEach(messages::add);
+        return messages.stream().distinct().toList();
     }
 
     private static String reasonMessage(String reason) {

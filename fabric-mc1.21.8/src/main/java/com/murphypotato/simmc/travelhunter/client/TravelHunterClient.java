@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -32,6 +33,7 @@ public final class TravelHunterClient implements ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         controller = new ClientAccessoryController(client);
         highlighter = new ContainerHighlightManager(controller);
+        controller.setGuidanceInvalidator(highlighter::endGuidance);
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             OPEN_KEY,
             InputUtil.Type.KEYSYM,
@@ -41,13 +43,20 @@ public final class TravelHunterClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(ignored -> controller.close());
+        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((current, world) -> {
+            highlighter.endGuidance();
+            controller.resetClientSession();
+        });
         registerScreenKeyHandler();
         registerClientCommand();
     }
 
     private void onEndTick(MinecraftClient client) {
         while (openKey.wasPressed()) {
-            if (client.currentScreen == null) openTool(client, ToolSession.world(highlighter, previewSelection));
+            if (client.currentScreen == null) {
+                controller.scanInventory();
+                openTool(client, ToolSession.world(highlighter, previewSelection));
+            }
         }
     }
 
@@ -82,7 +91,10 @@ public final class TravelHunterClient implements ClientModInitializer {
             dispatcher.register(ClientCommandManager.literal("travelhunteraccessories")
                 .executes(context -> {
                     MinecraftClient client = MinecraftClient.getInstance();
-                    client.execute(() -> openTool(client, ToolSession.world(highlighter, previewSelection)));
+                    client.execute(() -> {
+                        controller.scanInventory();
+                        openTool(client, ToolSession.world(highlighter, previewSelection));
+                    });
                     return Command.SINGLE_SUCCESS;
                 }))
         );

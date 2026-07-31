@@ -33,7 +33,6 @@ public final class TooltipParser {
     );
     private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\+[0-9]+(?:\\.[0-9]+)?$");
     private static final Pattern SUSPICIOUS_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害");
-    private static final Pattern STRONG_ACCESSORY_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害倍率");
     private static final Pattern NARRATIVE_LABEL = Pattern.compile(
         "[，。！？：；,!?;:]|^(?:每|当|若|如果|在).*$|.*(?:提高|增加|获得|触发|持续|最多|生效).*$"
     );
@@ -98,11 +97,12 @@ public final class TooltipParser {
             AffixStat stat = detectedStat.orElse(AffixStat.OTHER);
             String warning = "";
             if (detectedStat.isEmpty() && looksLikeCombat(label)) {
-                warning = "疑似战斗词条，必须人工选择正确类型";
+                warning = label + " +" + format(value) + "：疑似战斗词条，必须人工选择正确类型";
                 reasons.add("unknown-combat-affix");
                 suspiciousLines.add(line);
             } else if (!stat.isWithinAdvisoryRange(value)) {
-                warning = "数值超出经验范围 " + stat.advisoryRangeLabel();
+                warning = label + " +" + format(value) + "：超出原经验范围 "
+                    + stat.advisoryRangeLabel() + "，仅作提示";
                 reasons.add("value-outside-advisory-range");
             }
 
@@ -159,16 +159,7 @@ public final class TooltipParser {
     public static boolean mayBeAccessory(List<String> tooltipLines) {
         if (tooltipLines == null || tooltipLines.isEmpty()) return false;
         String title = tooltipLines.getFirst() == null ? "" : tooltipLines.getFirst();
-        boolean titleSignal = AccessoryQuality.fromTitle(title).isPresent() || detectSlot(title).isPresent();
-        if (titleSignal) {
-            return tooltipLines.stream()
-                .skip(1)
-                .anyMatch(line -> line != null
-                    && (looksLikeCombat(line) || parseAffixLine(line.strip()).isPresent()));
-        }
-        return tooltipLines.stream()
-            .skip(1)
-            .anyMatch(line -> line != null && STRONG_ACCESSORY_COMBAT.matcher(line).find());
+        return detectSlot(title).isPresent();
     }
 
     private static Optional<AccessorySlot> detectSlot(String title) {
@@ -245,6 +236,10 @@ public final class TooltipParser {
 
     private static List<String> unique(List<String> values) {
         return values.stream().distinct().toList();
+    }
+
+    private static String format(double value) {
+        return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
     private record ParsedAffixLine(String label, String numericValue) {

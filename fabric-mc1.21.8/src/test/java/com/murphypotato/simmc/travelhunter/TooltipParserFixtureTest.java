@@ -122,6 +122,16 @@ public final class TooltipParserFixtureTest {
             "在主手时：",
             "7 攻击伤害"
         )));
+        assertFalse(TooltipParser.mayBeAccessory(List.of(
+            "钻石头盔",
+            "额外氧气 +10",
+            "护甲值 +3"
+        )));
+        assertFalse(TooltipParser.mayBeAccessory(List.of(
+            "雷电射线注能杖",
+            "额外伤害 +8.5",
+            "旅猎射线伤害 +0.07"
+        )));
         assertTrue(TooltipParser.mayBeAccessory(List.of(
             "精工戒指『主戒指』 +5",
             "『旅猎暴击效果』 +0.36"
@@ -129,19 +139,53 @@ public final class TooltipParserFixtureTest {
     }
 
     @Test
-    void suspiciousCombatAffixWithABrokenTitleCannotBeSilentlySkipped() {
+    void combatLoreWithoutAnExplicitAccessorySlotMarkerIsIgnored() {
         List<String> lines = List.of(
             "名称格式已经变化",
             "『旅猎暴击效果』 +0.36"
         );
 
-        assertTrue(TooltipParser.mayBeAccessory(lines));
-        ParseResult result = PARSER.parse(lines, "minecraft:diamond", source(), false);
+        assertFalse(TooltipParser.mayBeAccessory(lines));
+    }
+
+    @Test
+    void explicitSlotMarkerWithMissingTitleFieldsStillRequiresReview() {
+        ParseResult result = PARSER.parse(List.of(
+            "名称格式已经变化『主戒指』",
+            "『旅猎暴击效果』 +0.36"
+        ), "minecraft:diamond", source(), false);
+
         assertEquals(ParseState.NEEDS_REVIEW, result.state());
         assertTrue(result.reasons().contains("missing-title-quality"));
-        assertTrue(result.reasons().contains("missing-title-slot"));
         assertTrue(result.reasonMessages().contains("未识别品质"));
-        assertTrue(result.reasonMessages().contains("未识别部位"));
+    }
+
+    @Test
+    void hunterDamageMultiplierPointTenIsWithinTheUpdatedAdvisoryRange() {
+        ParseResult result = PARSER.parse(List.of(
+            "黯淡指环『主戒指』 +3",
+            "『旅猎伤害倍率』 +0.10",
+            "『旅猎暴击效果』 +0.36"
+        ), "minecraft:diamond", source(), false);
+
+        assertTrue(result.accepted());
+        assertFalse(result.reasons().contains("value-outside-advisory-range"));
+        assertEquals("0.02-0.10", AffixStat.HUNTER_DAMAGE_MULTIPLIER.advisoryRangeLabel());
+    }
+
+    @Test
+    void rangeWarningsIdentifyTheExactAffixAndRemainAdvisory() {
+        ParseResult result = PARSER.parse(List.of(
+            "黯淡指环『主戒指』 +3",
+            "『旅猎伤害倍率』 +0.11",
+            "『旅猎暴击效果』 +0.36"
+        ), "minecraft:diamond", source(), false);
+
+        assertTrue(result.reviewMessages().stream().anyMatch(message ->
+            message.contains("旅猎伤害倍率 +0.11")
+                && message.contains("0.02-0.10")
+                && message.contains("仅作提示")
+        ));
     }
 
     @Test

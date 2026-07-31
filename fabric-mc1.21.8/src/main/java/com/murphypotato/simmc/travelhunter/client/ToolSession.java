@@ -84,13 +84,23 @@ public final class ToolSession {
         return returnScreen != null;
     }
 
-    public String returnButtonLabel() {
+    public String returnButtonLabel(ClientAccessoryController controller) {
+        if (selectedGuidancePlan(controller) != null) return "返回并开始配装指引";
         return hasReturnScreen() ? "返回原页面" : "返回游戏";
     }
 
+    public boolean guidanceActive() {
+        return highlighter.guidanceActive();
+    }
+
+    public void endGuidance() {
+        highlighter.endGuidance();
+    }
+
     public void returnToOrigin(MinecraftClient client, ClientAccessoryController controller) {
+        LoadoutResult selected = selectedGuidancePlan(controller);
+        if (selected != null) highlighter.startGuidance(selected, weapon(), variant());
         if (returnScreen == null || returnHandler == null) {
-            highlighter.clear();
             client.setScreen(null);
             return;
         }
@@ -102,17 +112,21 @@ public final class ToolSession {
             returnSyncId
         );
         if (!valid) {
-            highlighter.clear();
             client.setScreen(null);
             if (client.inGameHud != null) {
                 client.inGameHud.setOverlayMessage(Text.literal("原容器已失效，无法恢复页面"), false);
             }
             return;
         }
-
-        LoadoutResult selected = controller.plansDirty() ? null : controller.loadout(weapon(), variant()).orElse(null);
-        if (selected != null) highlighter.prepare(returnScreen, returnHandler, selected, weapon(), variant());
-        else highlighter.clear();
         client.setScreen(returnScreen);
+    }
+
+    private LoadoutResult selectedGuidancePlan(ClientAccessoryController controller) {
+        if (view != View.PLAN || controller.plansDirty() || controller.calculating()) return null;
+        LoadoutResult selected = controller.loadout(weapon(), variant()).orElse(null);
+        if (selected == null || selected.accessories().values().stream().allMatch(accessory -> accessory.isBlank())) {
+            return null;
+        }
+        return selected;
     }
 }

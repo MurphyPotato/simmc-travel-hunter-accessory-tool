@@ -24,8 +24,8 @@ public final class AccessoryLibraryTest {
         AccessoryRecord first = item("first", 3);
         AccessoryRecord second = first.withIdentity("new-transient-id", first.fingerprint());
 
-        assertTrue(library.upsertScanned(first).added());
-        assertFalse(library.upsertScanned(second).added());
+        assertEquals(AccessoryLibrary.UpsertDisposition.ADDED, library.upsertScanned(first).disposition());
+        assertEquals(AccessoryLibrary.UpsertDisposition.UNCHANGED, library.upsertScanned(second).disposition());
         assertEquals(1, library.items().size());
         assertEquals("first", library.items().getFirst().id());
     }
@@ -68,9 +68,47 @@ public final class AccessoryLibraryTest {
         );
 
         library.upsertScanned(first);
-        assertFalse(library.upsertScanned(transientTitle).added());
+        assertEquals(AccessoryLibrary.UpsertDisposition.UNCHANGED, library.upsertScanned(transientTitle).disposition());
         assertEquals(1, library.items().size());
         assertEquals("first", library.items().getFirst().id());
+    }
+
+    @Test
+    void reliablePresetSourceEnrichesAGenericSourceWithoutCreatingANewItem() {
+        AccessoryRecord generic = itemWithSource(
+            "first",
+            new AccessorySource("container", "容器界面", 11, "槽位 11")
+        );
+        AccessoryLibrary library = new AccessoryLibrary(List.of(generic));
+        AccessoryRecord preset = itemWithSource(
+            "transient",
+            new AccessorySource("container", "服务器预设 3", 11, "槽位 11")
+        );
+
+        AccessoryLibrary.UpsertResult result = library.upsertScanned(preset);
+
+        assertEquals(AccessoryLibrary.UpsertDisposition.SOURCE_ENRICHED, result.disposition());
+        assertEquals(1, library.items().size());
+        assertEquals("first", result.accessory().id());
+        assertEquals("服务器预设 3", result.accessory().source().containerTitle());
+    }
+
+    @Test
+    void anExplicitSourceIsNeverOverwrittenByALaterConflictingSource() {
+        AccessoryRecord existing = itemWithSource(
+            "first",
+            new AccessorySource("container", "木桶", 11, "槽位 11")
+        );
+        AccessoryLibrary library = new AccessoryLibrary(List.of(existing));
+        AccessoryRecord conflicting = itemWithSource(
+            "transient",
+            new AccessorySource("container", "服务器预设 3", 11, "槽位 11")
+        );
+
+        AccessoryLibrary.UpsertResult result = library.upsertScanned(conflicting);
+
+        assertEquals(AccessoryLibrary.UpsertDisposition.UNCHANGED, result.disposition());
+        assertEquals("木桶", result.accessory().source().containerTitle());
     }
 
     @Test
@@ -84,6 +122,10 @@ public final class AccessoryLibraryTest {
     }
 
     private static AccessoryRecord item(String id, int slotIndex) {
+        return itemWithSource(id, new AccessorySource("inventory", "玩家物品栏", slotIndex, "物品栏 " + slotIndex));
+    }
+
+    private static AccessoryRecord itemWithSource(String id, AccessorySource source) {
         AccessoryRecord record = new AccessoryRecord(
             id,
             "",
@@ -93,7 +135,7 @@ public final class AccessoryLibraryTest {
             5,
             List.of(new AffixRecord("affix", AffixStat.HUNTER_CRIT_DAMAGE, 0.2, "旅猎暴击效果", "", "")),
             "minecraft:diamond",
-            new AccessorySource("inventory", "玩家物品栏", slotIndex, "物品栏 " + slotIndex)
+            source
         );
         return record.withIdentity(id, AccessoryFingerprint.compute(record));
     }

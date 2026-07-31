@@ -46,7 +46,7 @@ public final class AccessoryToolScreen extends Screen {
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
     public AccessoryToolScreen(ClientAccessoryController controller, ToolSession session) {
-        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC5"));
+        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC6"));
         this.controller = controller;
         this.session = session;
         session.initializeView(controller.storageCorrupted() || !controller.reviewQueue().isEmpty());
@@ -58,8 +58,8 @@ public final class AccessoryToolScreen extends Screen {
     protected void init() {
         clearChildren();
         normalizeVariant();
-        int toolbarColumns = width >= 760 ? 6 : width >= 300 ? 3 : 2;
-        int toolbarRows = (6 + toolbarColumns - 1) / toolbarColumns;
+        int toolbarColumns = width >= 860 ? 7 : width >= 440 ? 4 : width >= 300 ? 3 : 2;
+        int toolbarRows = (7 + toolbarColumns - 1) / toolbarColumns;
         addToolbar(toolbarColumns);
         tabY = 18 + toolbarRows * 23 + 2;
         addTabs();
@@ -78,7 +78,7 @@ public final class AccessoryToolScreen extends Screen {
 
     private void addToolbar(int columns) {
         List<ButtonWidget> buttons = new ArrayList<>();
-        buttons.add(ButtonWidget.builder(Text.literal(session.returnButtonLabel()), button -> {
+        buttons.add(ButtonWidget.builder(Text.literal(session.returnButtonLabel(controller)), button -> {
             if (client != null) session.returnToOrigin(client, controller);
         }).build());
         buttons.add(ButtonWidget.builder(Text.literal("扫描物品栏"), button -> {
@@ -110,6 +110,12 @@ public final class AccessoryToolScreen extends Screen {
         buttons.add(ButtonWidget.builder(Text.literal("使用说明"), button -> {
             if (client != null) client.setScreen(new AccessoryHelpScreen(controller, session));
         }).build());
+        ButtonWidget endGuidance = ButtonWidget.builder(Text.literal("结束配装指引"), button -> {
+            session.endGuidance();
+            clearAndInit();
+        }).build();
+        endGuidance.active = session.guidanceActive();
+        buttons.add(endGuidance);
 
         int buttonWidth = Math.max(48, (width - MARGIN * 2 - (columns - 1) * 4) / columns);
         for (int index = 0; index < buttons.size(); index++) {
@@ -327,7 +333,7 @@ public final class AccessoryToolScreen extends Screen {
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - 92);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " · +" + item.level(), textWidth), textX, y + 4, UiColors.PRIMARY);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(String.join("、", entry.result().reasonMessages()), textWidth), textX, y + 17, UiColors.ERROR);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(String.join("；", entry.result().reviewMessages()), textWidth), textX, y + 17, UiColors.ERROR);
             drawAffixSummary(context, item, null, textX, y + 30, textWidth);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
         }
@@ -591,6 +597,7 @@ public final class AccessoryToolScreen extends Screen {
             + controller.scoresReady() + "|"
             + controller.alwaysReview() + "|"
             + controller.storageCorrupted() + "|"
+            + session.guidanceActive() + "|"
             + weapon + "|" + session.variant() + "|"
             + controller.loadout(WeaponMode.BOW).map(value -> value.breakdown().expected()).orElse(-1.0) + "|"
             + controller.loadout(WeaponMode.SWORD).map(value -> value.breakdown().expected()).orElse(-1.0);

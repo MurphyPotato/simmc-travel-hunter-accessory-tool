@@ -1,6 +1,7 @@
 package com.murphypotato.simmc.travelhunter;
 
 import com.murphypotato.simmc.travelhunter.client.HighlightMatcher;
+import com.murphypotato.simmc.travelhunter.client.GuidanceSession;
 import com.murphypotato.simmc.travelhunter.client.ToolSessionGuard;
 import com.murphypotato.simmc.travelhunter.client.ToolPreviewSelection;
 import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
@@ -8,6 +9,7 @@ import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,5 +44,51 @@ public final class ClientSessionAndHighlightTest {
 
         assertEquals(WeaponMode.SWORD, selection.weapon());
         assertEquals(PlanVariant.STABLE, selection.variant());
+    }
+
+    @Test
+    void guidanceSurvivesCrossContainerNavigationUntilExplicitlyEnded() {
+        GuidanceSession guidance = new GuidanceSession();
+        guidance.start(
+            WeaponMode.BOW,
+            PlanVariant.EXPECTED,
+            List.of("ring", "amulet", "sub-ring"),
+            Map.of("ring", Set.of("木桶 1"), "amulet", Set.of("服务器预设 2"))
+        );
+
+        GuidanceSession.PageMatch barrel = guidance.match(Map.of(3, "ring", 4, "ring"));
+        assertEquals(Set.of(3, 4), barrel.slotIds());
+        assertEquals(1, barrel.foundAccessoryCount());
+        assertEquals(3, barrel.requiredAccessoryCount());
+        assertTrue(guidance.active());
+
+        GuidanceSession.PageMatch preset = guidance.match(Map.of(11, "amulet"));
+        assertEquals(1, preset.foundAccessoryCount());
+        assertTrue(guidance.active());
+
+        guidance.end();
+        assertFalse(guidance.active());
+        assertTrue(guidance.match(Map.of(11, "amulet")).slotIds().isEmpty());
+    }
+
+    @Test
+    void guidanceOtherSourceCountsOnlyMissingRecommendedAccessories() {
+        GuidanceSession guidance = new GuidanceSession();
+        guidance.start(
+            WeaponMode.SWORD,
+            PlanVariant.STABLE,
+            List.of("a", "b", "c", "d"),
+            Map.of(
+                "a", Set.of("木桶 1"),
+                "b", Set.of("箱子 1"),
+                "c", Set.of("箱子 1"),
+                "d", Set.of("服务器预设 1")
+            )
+        );
+
+        assertEquals(
+            Map.of("箱子 1", 2, "服务器预设 1", 1),
+            guidance.otherSourceCounts(Set.of("a"), "木桶 1")
+        );
     }
 }

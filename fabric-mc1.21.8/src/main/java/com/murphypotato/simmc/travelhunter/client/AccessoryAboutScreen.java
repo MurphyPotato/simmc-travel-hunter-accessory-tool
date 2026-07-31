@@ -43,7 +43,7 @@ public final class AccessoryAboutScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, UiColors.BACKGROUND);
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, UiColors.PRIMARY);
-        context.drawCenteredTextWithShadow(textRenderer, "v5 Fabric RC5 · Minecraft 1.21.8", width / 2, 28, UiColors.MUTED);
+        context.drawCenteredTextWithShadow(textRenderer, "v5 Fabric RC6 · Minecraft 1.21.8", width / 2, 28, UiColors.MUTED);
         int maxWidth = Math.max(120, width - 40);
         int y = 52;
         for (String statement : STATEMENTS) {

@@ -22,6 +22,7 @@ import com.murphypotato.simmc.travelhunter.storage.StorageLoadResult;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -34,11 +35,15 @@ import net.minecraft.util.Identifier;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,10 +56,12 @@ public final class ClientAccessoryController implements AutoCloseable {
     private final TooltipParser parser = new TooltipParser();
     private final AccessoryStorage storage;
     private final AccessoryLibrary library;
+    private final ContainerSourceRegistry sourceRegistry = new ContainerSourceRegistry();
     private final List<ReviewEntry> reviewQueue = new ArrayList<>();
     private final Map<String, ItemStack> transientStacks = new HashMap<>();
     private final Map<String, String> transientSourceTitles = new HashMap<>();
     private final Map<String, String> transientSourceGroups = new HashMap<>();
+    private final Map<String, LinkedHashSet<String>> discoveredSourceGroups = new LinkedHashMap<>();
     private final EnumMap<WeaponMode, LoadoutAnalysis> analyses = new EnumMap<>(WeaponMode.class);
     private final EnumMap<WeaponMode, Map<String, AccessoryScore>> scores = new EnumMap<>(WeaponMode.class);
     private final EnumMap<WeaponMode, Map<PlanVariant, LoadoutScore>> loadoutScores = new EnumMap<>(WeaponMode.class);
@@ -66,6 +73,7 @@ public final class ClientAccessoryController implements AutoCloseable {
     });
 
     private List<CapturedStack> capturedContainer = List.of();
+    private boolean capturedContainerAvailable;
     private boolean alwaysReview;
     private boolean calculating;
     private boolean plansDirty = true;
@@ -73,7 +81,7 @@ public final class ClientAccessoryController implements AutoCloseable {
     private String storageError = "";
     private String status = "等待扫描饰品";
     private long calculationGeneration;
-    private int captureSequence;
+    private Runnable guidanceInvalidator = () -> { };
 
     public ClientAccessoryController(MinecraftClient client) {
         this.client = client;
@@ -125,7 +133,7 @@ public final class ClientAccessoryController implements AutoCloseable {
     }
 
     public boolean hasCapturedContainer() {
-        return !capturedContainer.isEmpty();
+        return capturedContainerAvailable;
     }
 
     public int capturedContainerSize() {
@@ -185,13 +193,45 @@ public final class ClientAccessoryController implements AutoCloseable {
 
     public String sourceLabel(AccessoryRecord accessory) {
         if (accessory.isBlank()) return "未上传该部位，使用空白占位";
-        String title = transientSourceTitles.getOrDefault(accessory.id(), accessory.source().containerTitle());
-        return title + " · " + accessory.source().slotLabel();
+        String title = safeSourceText(
+            transientSourceTitles.getOrDefault(accessory.id(), accessory.source().containerTitle()),
+            accessory.source().kind().equals("inventory") ? "玩家物品栏" : "历史容器"
+        );
+        String slot = safeSourceText(accessory.source().slotLabel(), "槽位 " + accessory.source().slotIndex());
+        return title + " · " + slot;
     }
 
     public String sourceGroupLabel(AccessoryRecord accessory) {
         if (accessory.isBlank()) return "空白部位";
-        return transientSourceGroups.getOrDefault(accessory.id(), "历史来源");
+        return safeSourceText(
+            transientSourceGroups.getOrDefault(accessory.id(), accessory.source().containerTitle()),
+            accessory.source().kind().equals("inventory") ? "玩家物品栏" : "历史容器"
+        );
+    }
+
+    public void setGuidanceInvalidator(Runnable invalidator) {
+        guidanceInvalidator = invalidator == null ? () -> { } : invalidator;
+    }
+
+    public Map<String, Set<String>> guidanceSources(LoadoutResult loadout) {
+        LinkedHashMap<String, LinkedHashSet<String>> result = new LinkedHashMap<>();
+        discoveredSourceGroups.forEach((fingerprint, sources) ->
+            result.put(fingerprint, new LinkedHashSet<>(sources))
+        );
+        if (loadout != null) {
+            for (AccessoryRecord accessory : loadout.accessories().values()) {
+                if (accessory.isBlank()) continue;
+                String source = SourceTextSanitizer.sanitize(sourceGroupLabel(accessory));
+                if (!source.isBlank()) {
+                    result.computeIfAbsent(accessory.fingerprint(), ignored -> new LinkedHashSet<>()).add(source);
+                }
+            }
+        }
+        LinkedHashMap<String, Set<String>> copy = new LinkedHashMap<>();
+        result.forEach((fingerprint, sources) ->
+            copy.put(fingerprint, Collections.unmodifiableSet(new LinkedHashSet<>(sources)))
+        );
+        return Collections.unmodifiableMap(copy);
     }
 
     public Optional<String> fingerprint(ItemStack stack) {
@@ -217,48 +257,73 @@ public final class ClientAccessoryController implements AutoCloseable {
     public ScanSummary scanInventory() {
         if (client.player == null || client.world == null) {
             status = "进入世界后才能扫描物品栏";
-            return new ScanSummary(0, 0, 0);
+            return new ScanSummary(0, 0, 0, 0);
         }
-        PlayerInventory inventory = client.player.getInventory();
-        List<CapturedStack> stacks = new ArrayList<>();
-        for (int index = 0; index < inventory.size(); index++) {
-            ItemStack stack = inventory.getStack(index);
-            if (!stack.isEmpty()) {
-                stacks.add(new CapturedStack(
-                    stack,
-                    new AccessorySource("inventory", "玩家物品栏", index, inventorySlotLabel(index)),
-                    "玩家物品栏",
-                    "玩家物品栏"
-                ));
-            }
-        }
-        return scan(stacks, "物品栏");
+        return scan(captureInventoryStacks());
     }
 
     public void captureContainer(HandledScreen<?> screen) {
         if (client.player == null) return;
         PlayerInventory playerInventory = client.player.getInventory();
-        String displayTitle = screen.getTitle().getString();
-        String sourceGroup = "本次会话容器 " + (++captureSequence) + " · " + displayTitle;
+        ContainerSourceRegistry.PageSource pageSource = resolvePageSource(screen);
         List<CapturedStack> captured = new ArrayList<>();
         for (Slot slot : screen.getScreenHandler().slots) {
             if (slot.inventory == playerInventory || !slot.isEnabled() || !slot.hasStack()) continue;
             captured.add(new CapturedStack(
                 slot.getStack(),
-                new AccessorySource("container", "容器界面", slot.id, "容器槽位 " + slot.id),
-                displayTitle,
-                sourceGroup
+                new AccessorySource("container", pageSource.persistedTitle(), slot.id, "槽位 " + slot.id),
+                pageSource.displayTitle(),
+                pageSource.displayTitle()
             ));
         }
         capturedContainer = List.copyOf(captured);
+        capturedContainerAvailable = true;
     }
 
     public ScanSummary scanCapturedContainer() {
-        if (capturedContainer.isEmpty()) {
+        if (!capturedContainerAvailable) {
             status = "当前没有已捕获的容器物品";
-            return new ScanSummary(0, 0, 0);
+            return new ScanSummary(0, 0, 0, 0);
         }
-        return scan(capturedContainer, "已捕获容器");
+        List<CapturedStack> combined = new ArrayList<>(capturedContainer);
+        combined.addAll(captureInventoryStacks());
+        return scan(combined);
+    }
+
+    public ContainerSourceRegistry.PageSource resolvePageSource(HandledScreen<?> screen) {
+        if (screen instanceof InventoryScreen) {
+            return new ContainerSourceRegistry.PageSource("玩家物品栏", "玩家物品栏", true);
+        }
+        List<PresetSourceDetector.Control> controls = new ArrayList<>();
+        PlayerInventory playerInventory = client.player == null ? null : client.player.getInventory();
+        for (Slot slot : screen.getScreenHandler().slots) {
+            if (slot.inventory == playerInventory || !slot.isEnabled() || !slot.hasStack()) continue;
+            ItemStack stack = slot.getStack();
+            controls.add(new PresetSourceDetector.Control(
+                Registries.ITEM.getId(stack.getItem()).toString(),
+                stack.getName().getString()
+            ));
+        }
+        return sourceRegistry.resolve(
+            screen.getScreenHandler(),
+            screen.getTitle().getString(),
+            controls
+        );
+    }
+
+    public String sourceGroupForSlot(HandledScreen<?> screen, Slot slot) {
+        if (client.player != null && slot.inventory == client.player.getInventory()) return "玩家物品栏";
+        return resolvePageSource(screen).displayTitle();
+    }
+
+    public void resetClientSession() {
+        capturedContainer = List.of();
+        capturedContainerAvailable = false;
+        transientStacks.clear();
+        transientSourceTitles.clear();
+        transientSourceGroups.clear();
+        discoveredSourceGroups.clear();
+        sourceRegistry.clear();
     }
 
     public void confirmReview(String reviewId, AccessoryRecord edited) {
@@ -273,9 +338,16 @@ public final class ClientAccessoryController implements AutoCloseable {
         if (stack != null) transientStacks.put(result.accessory().id(), stack);
         if (displayTitle != null) transientSourceTitles.put(result.accessory().id(), displayTitle);
         if (sourceGroup != null) transientSourceGroups.put(result.accessory().id(), sourceGroup);
+        if (sourceGroup != null) recordDiscoveredSource(result.accessory().fingerprint(), sourceGroup);
         reviewQueue.removeIf(review -> review.id().equals(reviewId));
-        markPlansDirty();
-        persist("已确认并入库：" + result.accessory().name());
+        switch (result.disposition()) {
+            case ADDED -> {
+                markPlansDirty();
+                persist("已确认并入库：" + result.accessory().name());
+            }
+            case SOURCE_ENRICHED -> persist("饰品已在库内，已补充来源：" + result.accessory().name());
+            case UNCHANGED -> status = "饰品已在库内，已移除待复核项：" + result.accessory().name();
+        }
     }
 
     public void discardReview(String reviewId) {
@@ -322,7 +394,7 @@ public final class ClientAccessoryController implements AutoCloseable {
         scores.clear();
         loadoutScores.clear();
         changeLogs.clear();
-        plansDirty = true;
+        markPlansDirty();
         persist("已清空待选饰品库和复核队列");
     }
 
@@ -339,7 +411,7 @@ public final class ClientAccessoryController implements AutoCloseable {
             loadoutScores.clear();
             changeLogs.clear();
             alwaysReview = false;
-            plansDirty = true;
+            markPlansDirty();
             storageCorrupted = false;
             storageError = "";
             status = "损坏文件已备份为 " + backup.getFileName();
@@ -350,6 +422,7 @@ public final class ClientAccessoryController implements AutoCloseable {
 
     public void calculateAsync() {
         if (calculating) return;
+        guidanceInvalidator.run();
         List<AccessoryRecord> snapshot = library.items();
         long generation = ++calculationGeneration;
         calculating = true;
@@ -371,12 +444,14 @@ public final class ClientAccessoryController implements AutoCloseable {
         });
     }
 
-    private ScanSummary scan(List<CapturedStack> stacks, String sourceLabel) {
-        if (client.player == null || client.world == null) return new ScanSummary(0, 0, 0);
+    private ScanSummary scan(List<CapturedStack> stacks) {
+        if (client.player == null || client.world == null) return new ScanSummary(0, 0, 0, 0);
         int matched = 0;
-        int accepted = 0;
+        int added = 0;
+        int existing = 0;
         int review = 0;
         int failed = 0;
+        boolean sourceEnriched = false;
         for (CapturedStack captured : stacks) {
             try {
                 List<String> lines = captured.stack()
@@ -394,7 +469,15 @@ public final class ClientAccessoryController implements AutoCloseable {
                     transientStacks.put(result.accessory().id(), captured.stack().copy());
                     transientSourceTitles.put(result.accessory().id(), captured.displayContainerTitle());
                     transientSourceGroups.put(result.accessory().id(), captured.sourceGroupLabel());
-                    accepted++;
+                    recordDiscoveredSource(result.accessory().fingerprint(), captured.sourceGroupLabel());
+                    switch (result.disposition()) {
+                        case ADDED -> added++;
+                        case SOURCE_ENRICHED -> {
+                            existing++;
+                            sourceEnriched = true;
+                        }
+                        case UNCHANGED -> existing++;
+                    }
                 } else {
                     putReview(parsed, captured);
                     review++;
@@ -403,17 +486,42 @@ public final class ClientAccessoryController implements AutoCloseable {
                 failed++;
             }
         }
-        String summary = sourceLabel + "：识别 " + matched + " 件，自动入库 " + accepted + " 件，待复核 " + review + " 件"
-            + (failed > 0 ? "，读取失败 " + failed + " 件" : "");
-        if (accepted > 0) {
+        ScanSummary scanSummary = new ScanSummary(matched, added, existing, review);
+        String summary = scanSummary.message() + (failed > 0 ? "，读取失败 " + failed + " 件" : "");
+        if (added > 0) {
             markPlansDirty();
+        }
+        if (added > 0 || sourceEnriched) {
             if (!persist(null)) {
                 status = status + "；" + summary;
-                return new ScanSummary(matched, accepted, review);
+                return new ScanSummary(matched, added, existing, review);
             }
         }
         status = storageCorrupted ? "饰品库损坏，自动保存已锁定；" + summary : summary;
-        return new ScanSummary(matched, accepted, review);
+        return new ScanSummary(matched, added, existing, review);
+    }
+
+    private List<CapturedStack> captureInventoryStacks() {
+        if (client.player == null) return List.of();
+        PlayerInventory inventory = client.player.getInventory();
+        List<CapturedStack> stacks = new ArrayList<>();
+        for (int index = 0; index < inventory.size(); index++) {
+            ItemStack stack = inventory.getStack(index);
+            if (stack.isEmpty()) continue;
+            stacks.add(new CapturedStack(
+                stack,
+                new AccessorySource("inventory", "玩家物品栏", index, inventorySlotLabel(index)),
+                "玩家物品栏",
+                "玩家物品栏"
+            ));
+        }
+        return stacks;
+    }
+
+    private void recordDiscoveredSource(String fingerprint, String sourceGroup) {
+        String clean = SourceTextSanitizer.sanitize(sourceGroup);
+        if (fingerprint == null || fingerprint.isBlank() || clean.isBlank()) return;
+        discoveredSourceGroups.computeIfAbsent(fingerprint, ignored -> new LinkedHashSet<>()).add(clean);
     }
 
     private void putReview(ParseResult parsed, CapturedStack captured) {
@@ -515,6 +623,7 @@ public final class ClientAccessoryController implements AutoCloseable {
         plansDirty = true;
         calculationGeneration++;
         calculating = false;
+        guidanceInvalidator.run();
     }
 
     private static Map<PlanVariant, LoadoutScore> scoreLoadoutVariants(LoadoutAnalysis analysis, WeaponMode weapon) {
@@ -544,13 +653,19 @@ public final class ClientAccessoryController implements AutoCloseable {
 
     private static String inventorySlotLabel(int index) {
         if (index < 9) return "快捷栏 " + (index + 1);
-        if (index < 36) return "物品栏 " + (index + 1);
-        return "装备槽位 " + index;
+        if (index < 36) return "物品栏 " + (index - 8);
+        if (index == 40) return "副手";
+        return "装备槽位 " + (index - 35);
     }
 
     private static String safeMessage(Exception error) {
         String message = error.getMessage();
         return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
+    }
+
+    private static String safeSourceText(String value, String fallback) {
+        String sanitized = SourceTextSanitizer.sanitize(value);
+        return sanitized.isBlank() ? fallback : sanitized;
     }
 
     private static String format(double value) {
@@ -561,9 +676,14 @@ public final class ClientAccessoryController implements AutoCloseable {
     public void close() {
         calculationGeneration++;
         calculating = false;
+        guidanceInvalidator.run();
         calculationExecutor.shutdownNow();
     }
 
-    public record ScanSummary(int matched, int accepted, int needsReview) {
+    public record ScanSummary(int matched, int added, int existing, int needsReview) {
+        public String message() {
+            return "识别 " + matched + " 件：新增 " + added + " 件，库内已有 " + existing
+                + " 件，待复核 " + needsReview + " 件";
+        }
     }
 }

@@ -6,23 +6,38 @@ import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import com.murphypotato.simmc.travelhunter.mixin.HandledScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.ScreenHandler;
+import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public final class ContainerHighlightManager {
     private static final int BOW_COLOR = 0xFF45C7F0;
     private static final int SWORD_COLOR = 0xFFFF6B6B;
+    private static final int BANNER_BACKGROUND = 0xE810141B;
+    private static final int BUTTON_BACKGROUND = 0xFF343E4B;
+    private static final int BUTTON_HOVER = 0xFF4B596A;
+    private static final int TEXT_COLOR = 0xFFFFFFFF;
 
     private final ClientAccessoryController controller;
-    private HighlightRequest request;
+    private final GuidanceSession guidance = new GuidanceSession();
+    private final Map<Screen, ScreenState> states = new IdentityHashMap<>();
 
     public ContainerHighlightManager(ClientAccessoryController controller) {
         this.controller = controller;
@@ -30,60 +45,185 @@ public final class ContainerHighlightManager {
 
     public void attach(Screen screen) {
         if (!(screen instanceof HandledScreen<?> handled)) return;
-        ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, tickDelta) -> render(handled, context));
-        ScreenEvents.remove(screen).register(removed -> {
-            if (request != null && request.screen() == removed) request = null;
+        ScreenState state = new ScreenState();
+        states.put(screen, state);
+        ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, tickDelta) ->
+            render(handled, state, context, mouseX, mouseY)
+        );
+        ScreenMouseEvents.allowMouseClick(screen).register((current, mouseX, mouseY, button) -> {
+            if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !guidance.active() || !state.stopButton.contains(mouseX, mouseY)) {
+                return true;
+            }
+            endGuidance();
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client.inGameHud != null) {
+                client.inGameHud.setOverlayMessage(Text.literal("已结束配装指引"), false);
+            }
+            return false;
         });
+        ScreenEvents.remove(screen).register(removed -> states.remove(removed));
     }
 
-    public void prepare(
-        Screen screen,
-        ScreenHandler handler,
-        LoadoutResult loadout,
-        WeaponMode weapon,
-        PlanVariant variant
+    public void startGuidance(LoadoutResult loadout, WeaponMode weapon, PlanVariant variant) {
+        List<String> fingerprints = new ArrayList<>();
+        for (AccessoryRecord accessory : loadout.accessories().values()) {
+            if (!accessory.isBlank()) fingerprints.add(accessory.fingerprint());
+        }
+        guidance.start(weapon, variant, fingerprints, controller.guidanceSources(loadout));
+        states.values().forEach(ScreenState::invalidate);
+    }
+
+    public void endGuidance() {
+        guidance.end();
+        states.values().forEach(ScreenState::invalidate);
+    }
+
+    public boolean guidanceActive() {
+        return guidance.active();
+    }
+
+    private void render(
+        HandledScreen<?> screen,
+        ScreenState state,
+        DrawContext context,
+        int mouseX,
+        int mouseY
     ) {
-        if (!(screen instanceof HandledScreen<?> handled)) {
-            clear();
+        if (!guidance.active()) {
+            state.stopButton = Bounds.EMPTY;
             return;
         }
-        Set<String> selectedFingerprints = new HashSet<>();
-        for (AccessoryRecord accessory : loadout.accessories().values()) {
-            if (!accessory.isBlank()) selectedFingerprints.add(accessory.fingerprint());
+        if (controller.plansDirty()) {
+            endGuidance();
+            return;
         }
 
-        Map<Integer, String> slotFingerprints = new HashMap<>();
-        for (Slot slot : handled.getScreenHandler().slots) {
-            if (!slot.isEnabled() || !slot.hasStack()) continue;
-            controller.fingerprint(slot.getStack()).ifPresent(fingerprint -> slotFingerprints.put(slot.id, fingerprint));
+        Set<Integer> changedSlots = updateStackSnapshot(screen, state);
+        if (state.guidanceRevision != guidance.revision() || !changedSlots.isEmpty()) {
+            recompute(screen, state, changedSlots);
         }
-        HighlightMatcher.Match match = HighlightMatcher.match(selectedFingerprints, slotFingerprints);
-        request = new HighlightRequest(
-            screen, handler, match.slotIds(), match.foundAccessoryCount(),
-            weapon.label().replace("套", "") + "·" + variant.label(), weapon
-        );
-    }
 
-    public void clear() {
-        request = null;
-    }
-
-    private void render(HandledScreen<?> screen, DrawContext context) {
-        HighlightRequest current = request;
-        if (current == null || current.screen() != screen || current.handler() != screen.getScreenHandler()) return;
         HandledScreenAccessor accessor = (HandledScreenAccessor) screen;
-        int color = current.weapon() == WeaponMode.BOW ? BOW_COLOR : SWORD_COLOR;
+        int color = guidance.weapon() == WeaponMode.BOW ? BOW_COLOR : SWORD_COLOR;
         for (Slot slot : screen.getScreenHandler().slots) {
-            if (!current.slotIds().contains(slot.id)) continue;
+            if (!state.match.slotIds().contains(slot.id)) continue;
             drawBorder(context, accessor.travelHunter$getX() + slot.x, accessor.travelHunter$getY() + slot.y, color);
         }
+        drawBanner(screen, state, context, mouseX, mouseY, color);
+    }
 
-        int width = screen.width;
-        String label = "旅行猎手：当前页找到 " + current.foundCount() + "/4（" + current.planLabel() + "）";
-        int bannerWidth = Math.min(width - 12, 220);
-        int left = (width - bannerWidth) / 2;
-        context.fill(left, 3, left + bannerWidth, 17, 0xD010141B);
-        context.drawCenteredTextWithShadow(screen.getTextRenderer(), label, width / 2, 6, color);
+    private Set<Integer> updateStackSnapshot(HandledScreen<?> screen, ScreenState state) {
+        Map<Integer, ItemStack> current = new HashMap<>();
+        for (Slot slot : screen.getScreenHandler().slots) {
+            if (!slot.isEnabled() || !slot.hasStack()) continue;
+            current.put(slot.id, slot.getStack());
+        }
+        LinkedHashSet<Integer> changed = new LinkedHashSet<>();
+        changed.addAll(state.stackSnapshot.keySet());
+        changed.addAll(current.keySet());
+        changed.removeIf(slotId -> {
+            ItemStack previous = state.stackSnapshot.get(slotId);
+            ItemStack next = current.get(slotId);
+            return previous != null && next != null && ItemStack.areEqual(previous, next);
+        });
+        state.stackSnapshot = copyStacks(current);
+        return changed;
+    }
+
+    private void recompute(HandledScreen<?> screen, ScreenState state, Set<Integer> changedSlots) {
+        Map<Integer, Slot> slotsById = new HashMap<>();
+        for (Slot slot : screen.getScreenHandler().slots) slotsById.put(slot.id, slot);
+        for (int slotId : changedSlots) {
+            Slot slot = slotsById.get(slotId);
+            if (slot == null || !slot.isEnabled() || !slot.hasStack()) {
+                state.fingerprintCache.remove(slotId);
+                continue;
+            }
+            Optional<String> fingerprint = controller.fingerprint(slot.getStack());
+            if (fingerprint.isPresent()) state.fingerprintCache.put(slotId, fingerprint.get());
+            else state.fingerprintCache.remove(slotId);
+        }
+
+        state.pageSource = controller.resolvePageSource(screen).displayTitle();
+        state.fingerprintCache.forEach((slotId, fingerprint) -> {
+            Slot slot = slotsById.get(slotId);
+            if (slot != null && guidance.recommendedFingerprintSet().contains(fingerprint)) {
+                guidance.recordSource(fingerprint, controller.sourceGroupForSlot(screen, slot));
+            }
+        });
+        state.match = guidance.match(state.fingerprintCache);
+        state.guidanceRevision = guidance.revision();
+    }
+
+    private void drawBanner(
+        HandledScreen<?> screen,
+        ScreenState state,
+        DrawContext context,
+        int mouseX,
+        int mouseY,
+        int accent
+    ) {
+        TextRenderer renderer = screen.getTextRenderer();
+        int left = 4;
+        int right = Math.max(left + 120, screen.width - 4);
+        String buttonText = "结束配装指引";
+        int buttonWidth = renderer.getWidth(buttonText) + 12;
+        int buttonLeft = Math.max(left + 4, right - buttonWidth - 4);
+        boolean narrow = renderer.getWidth("配装指引：" + guidance.planLabel() + "  当前页 4/4") > buttonLeft - left - 8;
+
+        Map<String, Integer> otherSources = guidance.otherSourceCounts(
+            state.match.foundFingerprints(), state.pageSource
+        );
+        String otherText = formatOtherSources(otherSources);
+        boolean twoLines = narrow || !otherText.isEmpty();
+        int bottom = twoLines ? 31 : 18;
+        context.fill(left, 3, right, bottom, BANNER_BACKGROUND);
+
+        String planText = "配装指引：" + guidance.planLabel();
+        String countText = "当前页 " + state.match.foundAccessoryCount() + "/" + state.match.requiredAccessoryCount();
+        int firstY = 7;
+        int secondY = 19;
+        if (twoLines) {
+            context.drawTextWithShadow(renderer, renderer.trimToWidth(planText, right - left - 8), left + 4, firstY, accent);
+            String details = otherText.isEmpty() ? countText : countText + "  " + otherText;
+            context.drawTextWithShadow(
+                renderer,
+                renderer.trimToWidth(details, Math.max(20, buttonLeft - left - 8)),
+                left + 4,
+                secondY,
+                TEXT_COLOR
+            );
+        } else {
+            String oneLine = planText + "  " + countText;
+            context.drawTextWithShadow(
+                renderer,
+                renderer.trimToWidth(oneLine, Math.max(20, buttonLeft - left - 8)),
+                left + 4,
+                firstY,
+                accent
+            );
+        }
+
+        int buttonTop = twoLines ? 16 : 5;
+        int buttonBottom = buttonTop + 13;
+        boolean hovered = mouseX >= buttonLeft && mouseX < right - 4 && mouseY >= buttonTop && mouseY < buttonBottom;
+        context.fill(buttonLeft, buttonTop, right - 4, buttonBottom, hovered ? BUTTON_HOVER : BUTTON_BACKGROUND);
+        context.drawCenteredTextWithShadow(renderer, buttonText, (buttonLeft + right - 4) / 2, buttonTop + 2, TEXT_COLOR);
+        state.stopButton = new Bounds(buttonLeft, buttonTop, right - 4, buttonBottom);
+    }
+
+    private static String formatOtherSources(Map<String, Integer> sources) {
+        if (sources.isEmpty()) return "";
+        return "其他来源：" + sources.entrySet().stream()
+            .map(entry -> entry.getKey() + "有" + entry.getValue() + "件")
+            .reduce((left, right) -> left + "，" + right)
+            .orElse("");
+    }
+
+    private static Map<Integer, ItemStack> copyStacks(Map<Integer, ItemStack> source) {
+        Map<Integer, ItemStack> copy = new HashMap<>();
+        source.forEach((slot, stack) -> copy.put(slot, stack.copy()));
+        return copy;
     }
 
     private static void drawBorder(DrawContext context, int x, int y, int color) {
@@ -93,13 +233,26 @@ public final class ContainerHighlightManager {
         context.fill(x + 16, y, x + 18, y + 16, color);
     }
 
-    private record HighlightRequest(
-        Screen screen,
-        ScreenHandler handler,
-        Set<Integer> slotIds,
-        int foundCount,
-        String planLabel,
-        WeaponMode weapon
-    ) {
+    private static final class ScreenState {
+        private Map<Integer, ItemStack> stackSnapshot = Map.of();
+        private final Map<Integer, String> fingerprintCache = new LinkedHashMap<>();
+        private GuidanceSession.PageMatch match = new GuidanceSession.PageMatch(Set.of(), Set.of(), 0, 0);
+        private String pageSource = "";
+        private long guidanceRevision = -1;
+        private Bounds stopButton = Bounds.EMPTY;
+
+        private void invalidate() {
+            guidanceRevision = -1;
+            match = new GuidanceSession.PageMatch(Set.of(), Set.of(), 0, 0);
+            stopButton = Bounds.EMPTY;
+        }
+    }
+
+    private record Bounds(int left, int top, int right, int bottom) {
+        private static final Bounds EMPTY = new Bounds(0, 0, 0, 0);
+
+        private boolean contains(double x, double y) {
+            return x >= left && x < right && y >= top && y < bottom;
+        }
     }
 }

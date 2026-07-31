@@ -4,7 +4,7 @@ import { basename, resolve } from "node:path";
 import { fabricProject, repositoryRoot, runFabricGradle } from "./run-fabric-gradle.mjs";
 import { verifyFabricJar } from "./verify-fabric-rc.mjs";
 
-const candidateName = "travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc5.jar";
+const candidateName = "travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc6.jar";
 const releaseDirectory = resolve(repositoryRoot, "release");
 const outputJar = resolve(releaseDirectory, candidateName);
 const outputChecksum = `${outputJar}.sha256`;
@@ -24,7 +24,7 @@ try {
   copyFileSync(sourceJar, outputJar);
   const sha256 = createHash("sha256").update(readFileSync(outputJar)).digest("hex");
   writeFileSync(outputChecksum, `${sha256}  ${basename(outputJar)}\n`, "utf8");
-  process.stdout.write(`Fabric RC5: ${outputJar}\n`);
+  process.stdout.write(`Fabric RC6: ${outputJar}\n`);
   process.stdout.write(`SHA-256: ${sha256}\n`);
   process.stdout.write(`Audit: ${JSON.stringify(audit)}\n`);
 } finally {

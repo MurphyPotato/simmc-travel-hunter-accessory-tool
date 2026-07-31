@@ -10,10 +10,10 @@ import java.util.List;
 
 public final class AccessoryHelpScreen extends Screen {
     private static final List<String> STEPS = List.of(
-        "打开背包或饰品容器，按主键盘数字 0。",
+        "打开背包或饰品容器，按主键盘数字 0；容器与玩家物品栏会一起扫描。",
         "在“需要复核”中检查异常饰品，确认词条后入库。",
         "点击“计算并替换”，选择剑套或弓套；出现波动风险时比较最高期望和稳定输出。",
-        "点击“返回原页面”，根据高亮槽位取出饰品；其他页面按清单切换后再次按数字 0。"
+        "点击“返回并开始配装指引”，根据高亮取出饰品；切换或重新打开其他来源页面会自动继续框选。"
     );
 
     private final ClientAccessoryController controller;

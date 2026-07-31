@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/MurphyPotato/simmc-travel-hunter-accessory-tool?label=latest)](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-面向 simMC 旅行猎手玩法的离线饰品识别、仓库管理与剑/弓最优配装计算工具。Windows/Android 的稳定版为 **v5**；Minecraft 1.21.8 Fabric 原生模组当前测试版为 **RC5**。
+面向 simMC 旅行猎手玩法的离线饰品识别、仓库管理与剑/弓最优配装计算工具。Windows/Android 的稳定版为 **v5**；Minecraft 1.21.8 Fabric 原生模组当前测试版为 **RC6**。
 
 ## 下载与安装
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Windows | v5 | [travel-hunter-accessory-tool-v5-win.zip](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5/travel-hunter-accessory-tool-v5-win.zip) |
 | Android | v5 | [travel-hunter-accessory-tool-v5-android.apk](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5/travel-hunter-accessory-tool-v5-android.apk) |
-| Fabric 1.21.8 | v5 RC5 Prerelease | [travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc5.jar](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5-fabric-mc1.21.8-rc5/travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc5.jar) |
+| Fabric 1.21.8 | v5 RC6 Prerelease | [travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc6.jar](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5-fabric-mc1.21.8-rc6/travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc6.jar) |
 
 [查看 v5 Release 与全部附件](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5)
 
@@ -35,11 +35,11 @@
 ### Fabric 1.21.8
 
 1. 安装 Minecraft 1.21.8、Fabric Loader 0.17.3 或更高版本，以及 Fabric API 0.136.1+1.21.8 或兼容版本。
-2. 下载 RC5 JAR，放进对应游戏实例的 `mods` 文件夹。
+2. 下载 RC6 JAR，放进对应游戏实例的 `mods` 文件夹。
 3. 进入世界后打开背包或饰品容器，按主键盘数字行 `0`；按键可在 Minecraft 原生控制设置中修改。
 4. 复核异常饰品，点击“计算并替换”，再返回原页面按高亮槽位选取饰品。
 
-RC5 尚在真实 simMC 环境验证阶段。测试问题请提交到 [GitHub Issues](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues)，不要把 RC1-RC4 当作推荐版本。
+RC6 是用于较大规模内部测试的 Prerelease，重点验证容器与物品栏联合扫描、预设来源识别和跨容器配装指引。测试问题请提交到 [GitHub Issues](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues)，不要把 RC1-RC5 当作当前推荐测试版。
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,7 @@ Windows v5 将已确认饰品保存到工具目录的 `data/accessories-v5.json`
 
 | 版本 | 状态 | 说明 |
 | --- | --- | --- |
-| v5 Fabric RC5 | 测试版，Minecraft 1.21.8 | 原生 tooltip 读取、容器返回高亮、完整属性复核、动态单件/套装评分及稳定方案 |
+| v5 Fabric RC6 | 内部测试版，Minecraft 1.21.8 | 严格饰品筛选、容器+物品栏扫描、来源识别和跨容器配装指引 |
 | v5 | 推荐，Windows/Android | 仅保存原色 tooltip 裁剪；强化本地安全、离线校验和 OCR Worker 回收；Android 使用生产签名 |
 | v4 | 历史兼容版，Windows/Android debug | 双字体 OCR、字段级置信度和持久化饰品库 |
 | v3 | 历史稳定版 | 仓库式流程和目录持久化，使用旧 OCR 内核 |
@@ -78,7 +78,8 @@ Windows v5 将已确认饰品保存到工具目录的 `data/accessories-v5.json`
 
 | 候选 | 状态 | Release |
 | --- | --- | --- |
-| RC5 | 当前测试版 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc5) |
+| RC6 | 当前内部测试版 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc6) |
+| RC5 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc5) |
 | RC4 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc4) |
 | RC3 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc3) |
 | RC2 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc2) |
@@ -108,7 +109,7 @@ npm run package:fabric:mc1.21.8:rc
 
 首次源码构建可能联网下载公开依赖和 Tesseract 语言数据；生成的玩家发行包仍完全离线。Android 详细说明见 [Android 构建与签名](docs/ANDROID.md)。
 
-Fabric 设计、RC5 状态和平台发布准备分别见 [设计方案](docs/FABRIC_MC_1_21_8_PLAN.md)、[RC5 状态](docs/FABRIC_MC_1_21_8_RC5.md) 与 [CurseForge / Modrinth 准备清单](docs/FABRIC_DISTRIBUTION_PREP.md)。
+Fabric 设计、RC6 状态和平台发布准备分别见 [设计方案](docs/FABRIC_MC_1_21_8_PLAN.md)、[RC6 状态](docs/FABRIC_MC_1_21_8_RC6.md) 与 [CurseForge / Modrinth 准备清单](docs/FABRIC_DISTRIBUTION_PREP.md)。
 
 ## 隐私与校验
 

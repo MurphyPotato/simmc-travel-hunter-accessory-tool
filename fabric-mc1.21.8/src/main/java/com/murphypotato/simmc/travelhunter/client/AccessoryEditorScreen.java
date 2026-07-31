@@ -50,7 +50,7 @@ public final class AccessoryEditorScreen extends Screen {
         this.reviewMode = reviewMode;
         ReviewEntry review = reviewMode ? controller.findReview(targetId).orElseThrow() : null;
         this.original = reviewMode ? review.result().accessory() : controller.findAccessory(targetId).orElseThrow();
-        this.reviewReasons = reviewMode ? String.join("、", review.result().reasonMessages()) : "";
+        this.reviewReasons = reviewMode ? String.join("；", review.result().reviewMessages()) : "";
         this.slot = original.slot();
         this.quality = original.quality();
         this.draftName = original.name();
@@ -211,7 +211,7 @@ public final class AccessoryEditorScreen extends Screen {
         context.drawTextWithShadow(textRenderer, "名称", 10, 30, UiColors.SECONDARY);
         context.drawTextWithShadow(textRenderer, "+", width - 70, 30, UiColors.SECONDARY);
         context.drawTextWithShadow(textRenderer, "词条 " + affixes.size() + " / 当前规则 " + quality.totalAffixSlots(parseLevelOrZero()), 10, 78, UiColors.ACCENT);
-        String source = original.source().containerTitle() + " · " + original.source().slotLabel();
+        String source = controller.sourceLabel(original);
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(source, Math.max(80, width - 180)), 150, 78, UiColors.MUTED);
         String bottomMessage = !errorMessage.isEmpty() ? errorMessage : reviewReasons;
         if (!bottomMessage.isEmpty()) {

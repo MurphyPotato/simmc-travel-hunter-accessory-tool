@@ -25,14 +25,17 @@ public final class AccessoryLibrary {
             AccessoryRecord existing = accessories.get(index);
             if (existing.fingerprint().equals(fingerprint)
                 && existing.source().stableKey().equals(normalized.source().stableKey())) {
-                AccessoryRecord refreshed = normalized.withIdentity(existing.id(), fingerprint);
-                accessories.set(index, refreshed);
-                return new UpsertResult(refreshed, false);
+                if (existing.source().canBeEnrichedBy(normalized.source())) {
+                    AccessoryRecord enriched = existing.withSource(normalized.source());
+                    accessories.set(index, enriched);
+                    return new UpsertResult(enriched, UpsertDisposition.SOURCE_ENRICHED);
+                }
+                return new UpsertResult(existing, UpsertDisposition.UNCHANGED);
             }
         }
 
         accessories.add(normalized);
-        return new UpsertResult(normalized, true);
+        return new UpsertResult(normalized, UpsertDisposition.ADDED);
     }
 
     public Optional<AccessoryRecord> find(String id) {
@@ -58,6 +61,23 @@ public final class AccessoryLibrary {
         accessories.clear();
     }
 
-    public record UpsertResult(AccessoryRecord accessory, boolean added) {
+    public enum UpsertDisposition {
+        ADDED,
+        SOURCE_ENRICHED,
+        UNCHANGED
+    }
+
+    public record UpsertResult(AccessoryRecord accessory, UpsertDisposition disposition) {
+        public boolean added() {
+            return disposition == UpsertDisposition.ADDED;
+        }
+
+        public boolean sourceEnriched() {
+            return disposition == UpsertDisposition.SOURCE_ENRICHED;
+        }
+
+        public boolean unchanged() {
+            return disposition == UpsertDisposition.UNCHANGED;
+        }
     }
 }
