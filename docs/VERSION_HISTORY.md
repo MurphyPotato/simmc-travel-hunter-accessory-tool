@@ -25,6 +25,8 @@ The isolated `fabric-mc1.21.8-rc5` branch fixes fully transparent custom text, r
 
 The isolated `fabric-mc1.21.8-rc6` branch requires an explicit accessory slot marker before accepting an item, scans the visible container and full player inventory together, and makes repeated scans idempotent unless the library gains a genuinely new accessory. It sanitizes source labels, recognizes server presets 1-3, and adds session-only guidance that re-highlights the selected loadout across reopened containers and manually switched preset pages. RC1-RC5 remain unchanged.
 
+The isolated `fabric-mc1.21.8-rc7` branch adds structured percent units, safe icon snapshots for cross-subserver rendering, optional salted local container coordinates, and per-record recent-source verification. It replaces append-only source labels, adds explicit duplicate-source confirmation, and centers the guidance text independently from its stop button. RC1-RC6 remain unchanged.
+
 v5 Windows and Android use separate storage locations but the same `travel-hunter-accessory-tool:v5/accessories` schema. Neither platform migrates v4 data.
 
 The original v1/v2 source referenced local tooltip screenshots for example buttons. Those screenshots are intentionally absent from the public source archive. Generated web assets, APKs, Gradle caches, SDK paths, OCR binaries, release keystores and passwords are excluded because they are build outputs or machine-local secrets.

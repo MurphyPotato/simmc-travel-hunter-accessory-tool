@@ -94,11 +94,21 @@ public final class GuidanceSession {
         );
     }
 
-    public void recordSource(String fingerprint, String sourceLabel) {
+    public void replaceSource(String fingerprint, String sourceLabel) {
         if (!active || !recommendedFingerprintSet().contains(fingerprint)) return;
         String clean = SourceTextSanitizer.sanitize(sourceLabel);
-        if (clean.isBlank()) return;
-        discoveredSources.computeIfAbsent(fingerprint, ignored -> new LinkedHashSet<>()).add(clean);
+        LinkedHashSet<String> replacement = new LinkedHashSet<>();
+        if (!clean.isBlank()) replacement.add(clean);
+        LinkedHashSet<String> previous = discoveredSources.get(fingerprint);
+        if (replacement.isEmpty()) {
+            if (previous != null) {
+                discoveredSources.remove(fingerprint);
+                revision++;
+            }
+        } else if (!replacement.equals(previous)) {
+            discoveredSources.put(fingerprint, replacement);
+            revision++;
+        }
     }
 
     public Map<String, Integer> otherSourceCounts(Set<String> visibleFingerprints, String currentSource) {

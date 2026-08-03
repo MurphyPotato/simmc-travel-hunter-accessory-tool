@@ -121,6 +121,29 @@ public final class AccessoryLibraryTest {
         assertNotEquals(first.fingerprint(), library.items().getFirst().fingerprint());
     }
 
+    @Test
+    void anExplicitNewDuplicateBypassesStableSourceDeduplication() {
+        AccessoryRecord first = itemWithSource("first", new AccessorySource("container", "木桶", 7, "槽位 7"));
+        AccessoryLibrary library = new AccessoryLibrary(List.of(first));
+        AccessoryRecord duplicate = itemWithSource("second", new AccessorySource("container", "另一个木桶", 7, "槽位 7"));
+
+        AccessoryRecord added = library.addDistinct(duplicate);
+
+        assertEquals(2, library.items().size());
+        assertEquals("second", added.id());
+        assertEquals(first.fingerprint(), added.fingerprint());
+    }
+
+    @Test
+    void rc6FingerprintsAreRecomputedWithTheRc7UnitFieldOnLoad() {
+        AccessoryRecord stale = itemWithSource("stale", new AccessorySource("inventory", "玩家物品栏", 2, "快捷栏 3"))
+            .withIdentity("stale", "old-rc6-fingerprint");
+
+        AccessoryLibrary library = new AccessoryLibrary(List.of(stale));
+
+        assertEquals(AccessoryFingerprint.compute(stale), library.items().getFirst().fingerprint());
+    }
+
     private static AccessoryRecord item(String id, int slotIndex) {
         return itemWithSource(id, new AccessorySource("inventory", "玩家物品栏", slotIndex, "物品栏 " + slotIndex));
     }
@@ -133,7 +156,8 @@ public final class AccessoryLibraryTest {
             AccessorySlot.MAIN_RING,
             AccessoryQuality.FINE,
             5,
-            List.of(new AffixRecord("affix", AffixStat.HUNTER_CRIT_DAMAGE, 0.2, "旅猎暴击效果", "", "")),
+            List.of(new AffixRecord("affix", AffixStat.HUNTER_CRIT_DAMAGE, 0.2,
+                com.murphypotato.simmc.travelhunter.domain.AffixUnit.NONE, "旅猎暴击效果", "", "")),
             "minecraft:diamond",
             source
         );

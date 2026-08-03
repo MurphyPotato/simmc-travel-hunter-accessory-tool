@@ -90,9 +90,12 @@ public final class AccessoryScoreScreen extends Screen {
         ItemStack stack = controller.displayStack(accessory);
         if (!stack.isEmpty()) {
             context.drawItem(stack, MARGIN, 48);
-            if (mouseX >= MARGIN && mouseX < MARGIN + 18 && mouseY >= 48 && mouseY < 66) hoveredStack = stack;
+            if (!controller.iconPending(accessory)
+                && mouseX >= MARGIN && mouseX < MARGIN + 18 && mouseY >= 48 && mouseY < 66) hoveredStack = stack;
         }
-        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(accessory.name() + " · " + accessory.slot().label() + " · +" + accessory.level(), width - 48), 34, 48, UiColors.PRIMARY);
+        String identity = accessory.name() + (controller.iconPending(accessory) ? " [图标待刷新]" : "")
+            + " · " + accessory.slot().label() + " · +" + accessory.level();
+        context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(identity, width - 48), 34, 48, UiColors.PRIMARY);
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, UiColors.MUTED);
 
         Optional<AccessoryScore> scoreOptional = loadoutContext
@@ -136,7 +139,7 @@ public final class AccessoryScoreScreen extends Screen {
             AffixContribution contribution = contributions.get(affix.id());
             int y = rowsTop + (index - start) * ROW_HEIGHT;
             context.fill(MARGIN, y, width - MARGIN, y + ROW_HEIGHT - 2, index % 2 == 0 ? 0x8A131820 : 0x8A1A202A);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affix.label() + " +" + format(affix.value()), width - MARGIN * 2), MARGIN + 5, y + 4,
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(affix.displayText(), width - MARGIN * 2), MARGIN + 5, y + 4,
                 AccessoryScorer.isEffective(affix.stat(), session.weapon()) ? UiColors.PRIMARY : UiColors.DIM);
             String detail;
             int color;

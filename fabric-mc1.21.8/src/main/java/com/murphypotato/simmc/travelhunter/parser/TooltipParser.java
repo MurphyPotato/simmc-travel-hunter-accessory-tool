@@ -7,6 +7,7 @@ import com.murphypotato.simmc.travelhunter.domain.AccessorySlot;
 import com.murphypotato.simmc.travelhunter.domain.AccessorySource;
 import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
 import com.murphypotato.simmc.travelhunter.domain.AffixStat;
+import com.murphypotato.simmc.travelhunter.domain.AffixUnit;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ public final class TooltipParser {
     );
     private static final Pattern SLOT_IN_TITLE = Pattern.compile("『(?<slot>主戒指|副戒指|主护符|副护符)』");
     private static final Pattern TITLE_LEVEL = Pattern.compile("\\+(?<level>[0-9]+)$");
-    private static final String VALUE_EXPRESSION = "\\+[0-9]+(?:\\.[0-9]+)?";
+    private static final String VALUE_EXPRESSION = "\\+[0-9]+(?:\\.[0-9]+)?%?";
     private static final Pattern BRACKETED_VALUE_LAST = Pattern.compile(
         "^\\s*『(?<label>[^』]+)』\\s*(?<value>" + VALUE_EXPRESSION + ")\\s*$"
     );
@@ -31,7 +32,7 @@ public final class TooltipParser {
     private static final Pattern VALUE_FIRST = Pattern.compile(
         "^\\s*(?<value>" + VALUE_EXPRESSION + ")\\s+(?<label>\\S(?:.*?\\S)?)\\s*$"
     );
-    private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\+[0-9]+(?:\\.[0-9]+)?$");
+    private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\+[0-9]+(?:\\.[0-9]+)?%?$");
     private static final Pattern SUSPICIOUS_COMBAT = Pattern.compile("旅猎|暴击|弓|剑|专精|最终|额外|伤害");
     private static final Pattern NARRATIVE_LABEL = Pattern.compile(
         "[，。！？：；,!?;:]|^(?:每|当|若|如果|在).*$|.*(?:提高|增加|获得|触发|持续|最多|生效).*$"
@@ -84,10 +85,19 @@ public final class TooltipParser {
                 continue;
             }
 
+            AffixUnit unit = numeric.endsWith("%") ? AffixUnit.PERCENT : AffixUnit.NONE;
+            String numericBody = unit == AffixUnit.PERCENT
+                ? numeric.substring(1, numeric.length() - 1)
+                : numeric.substring(1);
             double value;
             try {
-                value = Double.parseDouble(numeric.substring(1));
+                value = Double.parseDouble(numericBody);
             } catch (NumberFormatException error) {
+                reasons.add("invalid-affix-value");
+                suspiciousLines.add(line);
+                continue;
+            }
+            if (!Double.isFinite(value)) {
                 reasons.add("invalid-affix-value");
                 suspiciousLines.add(line);
                 continue;
@@ -96,12 +106,13 @@ public final class TooltipParser {
             Optional<AffixStat> detectedStat = AffixStat.fromLabel(label);
             AffixStat stat = detectedStat.orElse(AffixStat.OTHER);
             String warning = "";
-            if (detectedStat.isEmpty() && looksLikeCombat(label)) {
-                warning = label + " +" + format(value) + "：疑似战斗词条，必须人工选择正确类型";
+            String displayedValue = "+" + format(value) + unit.suffix();
+            if (detectedStat.isEmpty() && looksLikeCombat(label) && !AffixStat.isKnownNonDamageLabel(label)) {
+                warning = label + " " + displayedValue + "：疑似战斗词条，必须人工选择正确类型";
                 reasons.add("unknown-combat-affix");
                 suspiciousLines.add(line);
             } else if (!stat.isWithinAdvisoryRange(value)) {
-                warning = label + " +" + format(value) + "：超出原经验范围 "
+                warning = label + " " + displayedValue + "：超出原经验范围 "
                     + stat.advisoryRangeLabel() + "，仅作提示";
                 reasons.add("value-outside-advisory-range");
             }
@@ -110,6 +121,7 @@ public final class TooltipParser {
                 UUID.randomUUID().toString(),
                 stat,
                 value,
+                unit,
                 label,
                 line,
                 warning

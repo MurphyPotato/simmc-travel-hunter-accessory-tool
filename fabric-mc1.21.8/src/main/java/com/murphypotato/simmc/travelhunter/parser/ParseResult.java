@@ -36,9 +36,19 @@ public record ParseResult(
             .forEach(messages::add);
         reasons.stream()
             .filter(reason -> !reason.equals("value-outside-advisory-range") && !reason.equals("unknown-combat-affix"))
-            .map(ParseResult::reasonMessage)
+            .map(this::detailedReasonMessage)
             .forEach(messages::add);
         return messages.stream().distinct().toList();
+    }
+
+    private String detailedReasonMessage(String reason) {
+        if (reason.equals("invalid-affix-line") && !suspiciousLines.isEmpty()) {
+            return "无法解析：" + String.join("、", suspiciousLines);
+        }
+        if (reason.equals("affix-count-mismatch")) {
+            return "已识别 " + accessory.affixes().size() + "/应有 " + allowedAffixCount;
+        }
+        return reasonMessage(reason);
     }
 
     private static String reasonMessage(String reason) {
@@ -56,6 +66,7 @@ public record ParseResult(
             case "affix-count-mismatch" -> "词条数与强化等级不一致";
             case "missing-affixes" -> "未识别到词条";
             case "always-review-enabled" -> "已开启始终复核";
+            case "source-confirmation-required" -> "同款饰品有多个副本，来源待确认";
             default -> reason;
         };
     }

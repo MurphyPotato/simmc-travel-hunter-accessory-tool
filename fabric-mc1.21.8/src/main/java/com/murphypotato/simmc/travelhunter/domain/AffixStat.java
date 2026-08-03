@@ -5,6 +5,7 @@ import com.google.gson.annotations.SerializedName;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public enum AffixStat {
     @SerializedName("hunterDamageMultiplier")
@@ -34,13 +35,8 @@ public enum AffixStat {
     @SerializedName("swordExtraDamage")
     SWORD_EXTRA_DAMAGE("swordExtraDamage", "剑额外伤害", true, 1.0, 20.0,
         "剑额外伤害", "剑额外伤害加成"),
-    @SerializedName("damageReduction")
-    DAMAGE_REDUCTION("damageReduction", "百分比伤害减免", false, null, null,
-        "百分比伤害减免", "伤害减免"),
-    @SerializedName("sneakSpeed")
-    SNEAK_SPEED("sneakSpeed", "潜行速度", false, null, null, "潜行速度"),
     @SerializedName("OTHER")
-    OTHER("OTHER", "原版/其他词条", false, null, null);
+    OTHER("OTHER", "非伤害类词条", false, null, null);
 
     private final String id;
     private final String label;
@@ -48,6 +44,9 @@ public enum AffixStat {
     private final Double minimum;
     private final Double maximum;
     private final List<String> aliases;
+    private static final Set<String> KNOWN_NON_DAMAGE_LABELS = Set.of(
+        "百分比伤害减免", "伤害减免", "潜行速度"
+    );
 
     AffixStat(
         String id,
@@ -98,6 +97,10 @@ public enum AffixStat {
         return Arrays.stream(values())
             .filter(stat -> stat != OTHER && stat.aliases.contains(normalized))
             .findFirst();
+    }
+
+    public static boolean isKnownNonDamageLabel(String label) {
+        return label != null && KNOWN_NON_DAMAGE_LABELS.contains(label.strip());
     }
 
     private static String format(double value) {

@@ -30,6 +30,7 @@ import java.util.Optional;
 public final class AccessoryToolScreen extends Screen {
     private static final int MARGIN = 8;
     private static final int ROW_HEIGHT = 56;
+    private static final int TOOLBAR_BUTTON_COUNT = 8;
 
     private final ClientAccessoryController controller;
     private final ToolSession session;
@@ -46,7 +47,7 @@ public final class AccessoryToolScreen extends Screen {
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
     public AccessoryToolScreen(ClientAccessoryController controller, ToolSession session) {
-        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC6"));
+        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC7"));
         this.controller = controller;
         this.session = session;
         session.initializeView(controller.storageCorrupted() || !controller.reviewQueue().isEmpty());
@@ -58,8 +59,8 @@ public final class AccessoryToolScreen extends Screen {
     protected void init() {
         clearChildren();
         normalizeVariant();
-        int toolbarColumns = width >= 860 ? 7 : width >= 440 ? 4 : width >= 300 ? 3 : 2;
-        int toolbarRows = (7 + toolbarColumns - 1) / toolbarColumns;
+        int toolbarColumns = width >= 900 ? 8 : width >= 440 ? 4 : width >= 300 ? 3 : 2;
+        int toolbarRows = (TOOLBAR_BUTTON_COUNT + toolbarColumns - 1) / toolbarColumns;
         addToolbar(toolbarColumns);
         tabY = 18 + toolbarRows * 23 + 2;
         addTabs();
@@ -110,6 +111,9 @@ public final class AccessoryToolScreen extends Screen {
         buttons.add(ButtonWidget.builder(Text.literal("使用说明"), button -> {
             if (client != null) client.setScreen(new AccessoryHelpScreen(controller, session));
         }).build());
+        buttons.add(ButtonWidget.builder(Text.literal("关于/设置"), button -> {
+            if (client != null) client.setScreen(new AccessoryAboutScreen(controller, session));
+        }).build());
         ButtonWidget endGuidance = ButtonWidget.builder(Text.literal("结束配装指引"), button -> {
             session.endGuidance();
             clearAndInit();
@@ -158,8 +162,11 @@ public final class AccessoryToolScreen extends Screen {
         for (int index = start; index < end; index++) {
             ReviewEntry entry = items.get(index);
             int y = rowsTop + (index - start) * ROW_HEIGHT;
-            addDrawableChild(ButtonWidget.builder(Text.literal("改"), button -> {
-                if (client != null) client.setScreen(new AccessoryEditorScreen(controller, session, entry.id(), true));
+            boolean sourceConflict = controller.sourceConflict(entry.id()).isPresent();
+            addDrawableChild(ButtonWidget.builder(Text.literal(sourceConflict ? "来源" : "改"), button -> {
+                if (client == null) return;
+                if (sourceConflict) client.setScreen(new AccessorySourceConflictScreen(controller, session, entry.id()));
+                else client.setScreen(new AccessoryEditorScreen(controller, session, entry.id(), true));
             }).dimensions(width - MARGIN - 76, y + 18, 34, 20).build());
             addDrawableChild(ButtonWidget.builder(Text.literal("丢"), button -> {
                 controller.discardReview(entry.id());
@@ -332,7 +339,7 @@ public final class AccessoryToolScreen extends Screen {
             drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - 92);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " · +" + item.level(), textWidth), textX, y + 4, UiColors.PRIMARY);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + iconStatus(item) + " · " + item.slot().label() + " · +" + item.level(), textWidth), textX, y + 4, UiColors.PRIMARY);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(String.join("；", entry.result().reviewMessages()), textWidth), textX, y + 17, UiColors.ERROR);
             drawAffixSummary(context, item, null, textX, y + 30, textWidth);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
@@ -351,7 +358,7 @@ public final class AccessoryToolScreen extends Screen {
             drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - 168);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + " · " + item.slot().label() + " +" + item.level() + selectionMarker(item), textWidth), textX, y + 4, UiColors.PRIMARY);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.name() + iconStatus(item) + " · " + item.slot().label() + " +" + item.level() + selectionMarker(item), textWidth), textX, y + 4, UiColors.PRIMARY);
             drawAffixSummary(context, item, null, textX, y + 17, textWidth);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(scoreSummary(item), textWidth), textX, y + 30, controller.scoresReady() ? UiColors.SUCCESS : UiColors.WARNING);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
@@ -406,7 +413,7 @@ public final class AccessoryToolScreen extends Screen {
             int textX = MARGIN + 27;
             int textWidth = Math.max(40, width - textX - (item.isBlank() ? 10 : 140));
             if (!item.isBlank()) drawItemAndTrackHover(context, item, MARGIN + 5, y + 19, mouseX, mouseY);
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(slot.label() + "：" + item.name(), textWidth), textX, y + 4, item.isBlank() ? UiColors.BLANK : UiColors.PRIMARY);
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(slot.label() + "：" + item.name() + iconStatus(item), textWidth), textX, y + 4, item.isBlank() ? UiColors.BLANK : UiColors.PRIMARY);
             drawAffixSummary(context, item, weapon, textX, y + 17, textWidth);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(item.isBlank() ? "评分 0" : currentScoreSummary(item), textWidth), textX, y + 30, UiColors.SUCCESS);
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(sourceGroupLabel(item) + " · " + sourceLabel(item), textWidth), textX, y + 43, UiColors.MUTED);
@@ -450,7 +457,12 @@ public final class AccessoryToolScreen extends Screen {
         ItemStack stack = controller.displayStack(item);
         if (stack.isEmpty()) return;
         context.drawItem(stack, x, y);
-        if (mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18) hoveredStack = stack;
+        if (!controller.iconPending(item)
+            && mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18) hoveredStack = stack;
+    }
+
+    private String iconStatus(AccessoryRecord item) {
+        return controller.iconPending(item) ? " [图标待刷新]" : "";
     }
 
     private void drawRowBackground(DrawContext context, int y, int index) {
@@ -492,7 +504,7 @@ public final class AccessoryToolScreen extends Screen {
     private static String affixSummary(AccessoryRecord item) {
         if (item.affixes().isEmpty()) return "无词条";
         return item.affixes().stream()
-            .map(affix -> affix.label() + " +" + format(affix.value()))
+            .map(AffixRecord::displayText)
             .reduce((left, right) -> left + " · " + right)
             .orElse("无词条");
     }
@@ -515,7 +527,7 @@ public final class AccessoryToolScreen extends Screen {
             AffixRecord affix = item.affixes().get(index);
             boolean effective = mode == null ? affix.stat().combat() : AccessoryScorer.isEffective(affix.stat(), mode);
             boolean oppositeMode = mode != null && affix.stat().combat() && !effective;
-            String segment = (index == 0 ? "" : " · ") + affix.label() + " +" + format(affix.value())
+            String segment = (index == 0 ? "" : " · ") + affix.displayText()
                 + (oppositeMode ? " [本模式不计]" : "");
             int available = right - cursor;
             if (available <= 0) break;
@@ -547,7 +559,7 @@ public final class AccessoryToolScreen extends Screen {
             case SWORD_FINAL_DAMAGE -> "剑最终伤害";
             case BOW_EXTRA_DAMAGE -> "弓额外伤害";
             case SWORD_EXTRA_DAMAGE -> "剑额外伤害";
-            case DAMAGE_REDUCTION, SNEAK_SPEED, OTHER -> stat.label();
+            case OTHER -> stat.label();
         };
     }
 

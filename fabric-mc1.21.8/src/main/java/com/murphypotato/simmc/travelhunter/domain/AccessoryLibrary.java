@@ -3,12 +3,15 @@ package com.murphypotato.simmc.travelhunter.domain;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class AccessoryLibrary {
     private final List<AccessoryRecord> accessories = new ArrayList<>();
 
     public AccessoryLibrary(List<AccessoryRecord> initial) {
-        if (initial != null) accessories.addAll(initial);
+        if (initial != null) initial.forEach(item -> accessories.add(
+            item.withIdentity(item.id(), AccessoryFingerprint.compute(item))
+        ));
     }
 
     public List<AccessoryRecord> items() {
@@ -16,9 +19,7 @@ public final class AccessoryLibrary {
     }
 
     public UpsertResult upsertScanned(AccessoryRecord scanned) {
-        String fingerprint = scanned.fingerprint().isBlank()
-            ? AccessoryFingerprint.compute(scanned)
-            : scanned.fingerprint();
+        String fingerprint = AccessoryFingerprint.compute(scanned);
         AccessoryRecord normalized = scanned.withIdentity(scanned.id(), fingerprint);
 
         for (int index = 0; index < accessories.size(); index++) {
@@ -40,6 +41,15 @@ public final class AccessoryLibrary {
 
     public Optional<AccessoryRecord> find(String id) {
         return accessories.stream().filter(item -> item.id().equals(id)).findFirst();
+    }
+
+    public AccessoryRecord addDistinct(AccessoryRecord accessory) {
+        String fingerprint = AccessoryFingerprint.compute(accessory);
+        String id = accessory.id();
+        while (find(id).isPresent()) id = UUID.randomUUID().toString();
+        AccessoryRecord added = accessory.withIdentity(id, fingerprint);
+        accessories.add(added);
+        return added;
     }
 
     public boolean update(AccessoryRecord edited) {

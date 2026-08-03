@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/MurphyPotato/simmc-travel-hunter-accessory-tool?label=latest)](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-面向 simMC 旅行猎手玩法的离线饰品识别、仓库管理与剑/弓最优配装计算工具。Windows/Android 的稳定版为 **v5**；Minecraft 1.21.8 Fabric 原生模组当前测试版为 **RC6**。
+面向 simMC 旅行猎手玩法的离线饰品识别、仓库管理与剑/弓最优配装计算工具。Windows/Android 的稳定版为 **v5**；Minecraft 1.21.8 Fabric 原生模组当前测试版为 **RC7**。
 
 ## 下载与安装
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Windows | v5 | [travel-hunter-accessory-tool-v5-win.zip](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5/travel-hunter-accessory-tool-v5-win.zip) |
 | Android | v5 | [travel-hunter-accessory-tool-v5-android.apk](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5/travel-hunter-accessory-tool-v5-android.apk) |
-| Fabric 1.21.8 | v5 RC6 Prerelease | [travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc6.jar](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5-fabric-mc1.21.8-rc6/travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc6.jar) |
+| Fabric 1.21.8 | v5 RC7 Prerelease | [travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc7.jar](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5-fabric-mc1.21.8-rc7/travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc7.jar) |
 
 [查看 v5 Release 与全部附件](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5)
 
@@ -35,11 +35,11 @@
 ### Fabric 1.21.8
 
 1. 安装 Minecraft 1.21.8、Fabric Loader 0.17.3 或更高版本，以及 Fabric API 0.136.1+1.21.8 或兼容版本。
-2. 下载 RC6 JAR，放进对应游戏实例的 `mods` 文件夹。
+2. 下载 RC7 JAR，放进对应游戏实例的 `mods` 文件夹。
 3. 进入世界后打开背包或饰品容器，按主键盘数字行 `0`；按键可在 Minecraft 原生控制设置中修改。
 4. 复核异常饰品，点击“计算并替换”，再返回原页面按高亮槽位选取饰品。
 
-RC6 是用于较大规模内部测试的 Prerelease，重点验证容器与物品栏联合扫描、预设来源识别和跨容器配装指引。测试问题请提交到 [GitHub Issues](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues)，不要把 RC1-RC5 当作当前推荐测试版。
+RC7 是用于较大规模内部测试的 Prerelease，重点验证 `%` 属性、跨子服图标、本地容器定位、来源移动确认和跨容器配装指引。测试问题请提交到 [GitHub Issues](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues)，不要把 RC1-RC6 当作当前推荐测试版。
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,7 @@ Windows v5 将已确认饰品保存到工具目录的 `data/accessories-v5.json`
 
 | 版本 | 状态 | 说明 |
 | --- | --- | --- |
-| v5 Fabric RC6 | 内部测试版，Minecraft 1.21.8 | 严格饰品筛选、容器+物品栏扫描、来源识别和跨容器配装指引 |
+| v5 Fabric RC7 | 内部测试版，Minecraft 1.21.8 | `%` 单位、白名单图标快照、本地容器定位和最近确认来源 |
 | v5 | 推荐，Windows/Android | 仅保存原色 tooltip 裁剪；强化本地安全、离线校验和 OCR Worker 回收；Android 使用生产签名 |
 | v4 | 历史兼容版，Windows/Android debug | 双字体 OCR、字段级置信度和持久化饰品库 |
 | v3 | 历史稳定版 | 仓库式流程和目录持久化，使用旧 OCR 内核 |
@@ -78,7 +78,8 @@ Windows v5 将已确认饰品保存到工具目录的 `data/accessories-v5.json`
 
 | 候选 | 状态 | Release |
 | --- | --- | --- |
-| RC6 | 当前内部测试版 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc6) |
+| RC7 | 当前内部测试版 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc7) |
+| RC6 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc6) |
 | RC5 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc5) |
 | RC4 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc4) |
 | RC3 | 历史开发证据 | [Release 与校验值](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/tag/v5-fabric-mc1.21.8-rc3) |
@@ -109,12 +110,12 @@ npm run package:fabric:mc1.21.8:rc
 
 首次源码构建可能联网下载公开依赖和 Tesseract 语言数据；生成的玩家发行包仍完全离线。Android 详细说明见 [Android 构建与签名](docs/ANDROID.md)。
 
-Fabric 设计、RC6 状态和平台发布准备分别见 [设计方案](docs/FABRIC_MC_1_21_8_PLAN.md)、[RC6 状态](docs/FABRIC_MC_1_21_8_RC6.md) 与 [CurseForge / Modrinth 准备清单](docs/FABRIC_DISTRIBUTION_PREP.md)。
+Fabric 设计、RC7 状态和平台发布准备分别见 [设计方案](docs/FABRIC_MC_1_21_8_PLAN.md)、[RC7 状态](docs/FABRIC_MC_1_21_8_RC7.md) 与 [CurseForge / Modrinth 准备清单](docs/FABRIC_DISTRIBUTION_PREP.md)。
 
 ## 隐私与校验
 
 - MurphyPotato 制作的非官方玩家工具。玩家发行包运行时不收集、上传或向作者传输个人信息、截图、配装数据或设备标识，也不主动连接非本地服务器。
-- Windows 仅使用 `127.0.0.1` 本机服务；Android 不申请联网权限；Fabric 模组不包含网络请求或服务端入口。
+- Windows 仅使用 `127.0.0.1` 本机服务；Android 不申请联网权限；Fabric 模组不包含网络请求或服务端入口。RC7 可选保存容器坐标，服务器范围只落盘本机加盐哈希，可随时关闭或清除。
 - 操作系统、浏览器及用户自行启用的系统备份行为由用户设备设置决定，不属于工具主动通信。
 - Windows ZIP 与 Android APK 的校验值见 [SHA256SUMS](checksums/SHA256SUMS.txt)。
 - Android 正式签名证书指纹见 [ANDROID_SIGNING_CERT_SHA256](checksums/ANDROID_SIGNING_CERT_SHA256.txt)。

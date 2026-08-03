@@ -113,11 +113,15 @@ public final class SharedParityFixtureTest {
         int index = 0;
         for (JsonElement element : json.getAsJsonArray("affixes")) {
             JsonObject affix = element.getAsJsonObject();
-            AffixStat stat = GSON.fromJson(affix.get("stat"), AffixStat.class);
+            String statId = affix.get("stat").getAsString();
+            AffixStat stat = statId.equals("damageReduction") || statId.equals("sneakSpeed")
+                ? AffixStat.OTHER
+                : GSON.fromJson(affix.get("stat"), AffixStat.class);
             affixes.add(new AffixRecord(
                 id + "-affix-" + index++,
                 stat,
                 affix.get("value").getAsDouble(),
+                com.murphypotato.simmc.travelhunter.domain.AffixUnit.NONE,
                 stat.label(),
                 "",
                 ""

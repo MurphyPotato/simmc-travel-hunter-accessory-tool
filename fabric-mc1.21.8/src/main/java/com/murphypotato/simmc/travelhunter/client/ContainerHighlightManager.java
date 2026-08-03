@@ -38,6 +38,7 @@ public final class ContainerHighlightManager {
     private final ClientAccessoryController controller;
     private final GuidanceSession guidance = new GuidanceSession();
     private final Map<Screen, ScreenState> states = new IdentityHashMap<>();
+    private Map<String, String> selectedAccessoryIds = Map.of();
 
     public ContainerHighlightManager(ClientAccessoryController controller) {
         this.controller = controller;
@@ -66,15 +67,21 @@ public final class ContainerHighlightManager {
 
     public void startGuidance(LoadoutResult loadout, WeaponMode weapon, PlanVariant variant) {
         List<String> fingerprints = new ArrayList<>();
+        Map<String, String> ids = new LinkedHashMap<>();
         for (AccessoryRecord accessory : loadout.accessories().values()) {
-            if (!accessory.isBlank()) fingerprints.add(accessory.fingerprint());
+            if (!accessory.isBlank()) {
+                fingerprints.add(accessory.fingerprint());
+                ids.put(accessory.fingerprint(), accessory.id());
+            }
         }
+        selectedAccessoryIds = Map.copyOf(ids);
         guidance.start(weapon, variant, fingerprints, controller.guidanceSources(loadout));
         states.values().forEach(ScreenState::invalidate);
     }
 
     public void endGuidance() {
         guidance.end();
+        selectedAccessoryIds = Map.of();
         states.values().forEach(ScreenState::invalidate);
     }
 
@@ -137,20 +144,24 @@ public final class ContainerHighlightManager {
             Slot slot = slotsById.get(slotId);
             if (slot == null || !slot.isEnabled() || !slot.hasStack()) {
                 state.fingerprintCache.remove(slotId);
+                state.failedFingerprintSlots.remove(slotId);
                 continue;
             }
-            Optional<String> fingerprint = controller.fingerprint(slot.getStack());
-            if (fingerprint.isPresent()) state.fingerprintCache.put(slotId, fingerprint.get());
+            ClientAccessoryController.FingerprintRead fingerprint = controller.readFingerprint(slot.getStack());
+            if (!fingerprint.succeeded() || !fingerprint.reliable()) state.failedFingerprintSlots.add(slotId);
+            else state.failedFingerprintSlots.remove(slotId);
+            if (fingerprint.fingerprint().isPresent()) state.fingerprintCache.put(slotId, fingerprint.fingerprint().get());
             else state.fingerprintCache.remove(slotId);
         }
 
+        controller.observeVisiblePage(screen, state.fingerprintCache, state.failedFingerprintSlots);
         state.pageSource = controller.resolvePageSource(screen).displayTitle();
-        state.fingerprintCache.forEach((slotId, fingerprint) -> {
-            Slot slot = slotsById.get(slotId);
-            if (slot != null && guidance.recommendedFingerprintSet().contains(fingerprint)) {
-                guidance.recordSource(fingerprint, controller.sourceGroupForSlot(screen, slot));
-            }
-        });
+        for (String fingerprint : guidance.recommendedFingerprintSet()) {
+            guidance.replaceSource(
+                fingerprint,
+                controller.guidanceSourceForAccessory(selectedAccessoryIds.getOrDefault(fingerprint, "")).orElse("")
+            );
+        }
         state.match = guidance.match(state.fingerprintCache);
         state.guidanceRevision = guidance.revision();
     }
@@ -168,48 +179,53 @@ public final class ContainerHighlightManager {
         int right = Math.max(left + 120, screen.width - 4);
         String buttonText = "结束配装指引";
         int buttonWidth = renderer.getWidth(buttonText) + 12;
-        int buttonLeft = Math.max(left + 4, right - buttonWidth - 4);
-        boolean narrow = renderer.getWidth("配装指引：" + guidance.planLabel() + "  当前页 4/4") > buttonLeft - left - 8;
 
         Map<String, Integer> otherSources = guidance.otherSourceCounts(
             state.match.foundFingerprints(), state.pageSource
         );
         String otherText = formatOtherSources(otherSources);
-        boolean twoLines = narrow || !otherText.isEmpty();
-        int bottom = twoLines ? 31 : 18;
-        context.fill(left, 3, right, bottom, BANNER_BACKGROUND);
-
-        String planText = "配装指引：" + guidance.planLabel();
-        String countText = "当前页 " + state.match.foundAccessoryCount() + "/" + state.match.requiredAccessoryCount();
-        int firstY = 7;
-        int secondY = 19;
-        if (twoLines) {
-            context.drawTextWithShadow(renderer, renderer.trimToWidth(planText, right - left - 8), left + 4, firstY, accent);
-            String details = otherText.isEmpty() ? countText : countText + "  " + otherText;
-            context.drawTextWithShadow(
+        String mainText = "配装指引：" + guidance.planLabel() + "  当前页 "
+            + state.match.foundAccessoryCount() + "/" + state.match.requiredAccessoryCount();
+        GuidanceBannerLayout layout = GuidanceBannerLayout.compute(
+            screen.width,
+            renderer.getWidth(mainText),
+            buttonWidth,
+            !otherText.isEmpty()
+        );
+        context.fill(left, 3, right, layout.backgroundBottom(), BANNER_BACKGROUND);
+        context.drawCenteredTextWithShadow(
+            renderer,
+            renderer.trimToWidth(mainText, screen.width - 8),
+            layout.mainCenterX(),
+            layout.mainY(),
+            accent
+        );
+        if (!otherText.isEmpty()) {
+            context.drawCenteredTextWithShadow(
                 renderer,
-                renderer.trimToWidth(details, Math.max(20, buttonLeft - left - 8)),
-                left + 4,
-                secondY,
+                renderer.trimToWidth(otherText, screen.width - 8),
+                layout.detailsCenterX(),
+                layout.detailsY(),
                 TEXT_COLOR
-            );
-        } else {
-            String oneLine = planText + "  " + countText;
-            context.drawTextWithShadow(
-                renderer,
-                renderer.trimToWidth(oneLine, Math.max(20, buttonLeft - left - 8)),
-                left + 4,
-                firstY,
-                accent
             );
         }
 
-        int buttonTop = twoLines ? 16 : 5;
-        int buttonBottom = buttonTop + 13;
-        boolean hovered = mouseX >= buttonLeft && mouseX < right - 4 && mouseY >= buttonTop && mouseY < buttonBottom;
-        context.fill(buttonLeft, buttonTop, right - 4, buttonBottom, hovered ? BUTTON_HOVER : BUTTON_BACKGROUND);
-        context.drawCenteredTextWithShadow(renderer, buttonText, (buttonLeft + right - 4) / 2, buttonTop + 2, TEXT_COLOR);
-        state.stopButton = new Bounds(buttonLeft, buttonTop, right - 4, buttonBottom);
+        boolean hovered = mouseX >= layout.buttonLeft() && mouseX < layout.buttonRight()
+            && mouseY >= layout.buttonTop() && mouseY < layout.buttonBottom();
+        context.fill(
+            layout.buttonLeft(), layout.buttonTop(), layout.buttonRight(), layout.buttonBottom(),
+            hovered ? BUTTON_HOVER : BUTTON_BACKGROUND
+        );
+        context.drawCenteredTextWithShadow(
+            renderer,
+            buttonText,
+            (layout.buttonLeft() + layout.buttonRight()) / 2,
+            layout.buttonTop() + 2,
+            TEXT_COLOR
+        );
+        state.stopButton = new Bounds(
+            layout.buttonLeft(), layout.buttonTop(), layout.buttonRight(), layout.buttonBottom()
+        );
     }
 
     private static String formatOtherSources(Map<String, Integer> sources) {
@@ -236,6 +252,7 @@ public final class ContainerHighlightManager {
     private static final class ScreenState {
         private Map<Integer, ItemStack> stackSnapshot = Map.of();
         private final Map<Integer, String> fingerprintCache = new LinkedHashMap<>();
+        private final Set<Integer> failedFingerprintSlots = new LinkedHashSet<>();
         private GuidanceSession.PageMatch match = new GuidanceSession.PageMatch(Set.of(), Set.of(), 0, 0);
         private String pageSource = "";
         private long guidanceRevision = -1;

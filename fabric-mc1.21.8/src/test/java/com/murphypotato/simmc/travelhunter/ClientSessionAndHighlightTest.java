@@ -4,6 +4,7 @@ import com.murphypotato.simmc.travelhunter.client.HighlightMatcher;
 import com.murphypotato.simmc.travelhunter.client.GuidanceSession;
 import com.murphypotato.simmc.travelhunter.client.ToolSessionGuard;
 import com.murphypotato.simmc.travelhunter.client.ToolPreviewSelection;
+import com.murphypotato.simmc.travelhunter.client.GuidanceBannerLayout;
 import com.murphypotato.simmc.travelhunter.domain.PlanVariant;
 import com.murphypotato.simmc.travelhunter.domain.WeaponMode;
 import org.junit.jupiter.api.Test;
@@ -90,5 +91,35 @@ public final class ClientSessionAndHighlightTest {
             Map.of("箱子 1", 2, "服务器预设 1", 1),
             guidance.otherSourceCounts(Set.of("a"), "木桶 1")
         );
+    }
+
+    @Test
+    void guidanceReplacesAStaleSourceInsteadOfAccumulatingIt() {
+        GuidanceSession guidance = new GuidanceSession();
+        guidance.start(
+            WeaponMode.BOW,
+            PlanVariant.EXPECTED,
+            List.of("ring"),
+            Map.of("ring", Set.of("木桶 1"))
+        );
+
+        guidance.replaceSource("ring", "服务器预设 3");
+
+        assertEquals(Map.of("服务器预设 3", 1), guidance.otherSourceCounts(Set.of(), "玩家物品栏"));
+        assertFalse(guidance.sourceSnapshot().get("ring").contains("木桶 1"));
+    }
+
+    @Test
+    void guidanceBannerKeepsMainTextCenteredAndWrapsOnlyTheButton() {
+        GuidanceBannerLayout wide = GuidanceBannerLayout.compute(500, 180, 90, true);
+        assertEquals(250, wide.mainCenterX());
+        assertFalse(wide.wrapped());
+        assertEquals(250 - 90 + 180 + 6, wide.buttonLeft());
+
+        GuidanceBannerLayout narrow = GuidanceBannerLayout.compute(220, 180, 90, true);
+        assertEquals(110, narrow.mainCenterX());
+        assertTrue(narrow.wrapped());
+        assertEquals(110 - 45, narrow.buttonLeft());
+        assertTrue(narrow.detailsY() > narrow.buttonBottom());
     }
 }

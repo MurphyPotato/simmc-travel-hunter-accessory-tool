@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -17,6 +18,7 @@ import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
 import org.lwjgl.glfw.GLFW;
 
 public final class TravelHunterClient implements ClientModInitializer {
@@ -47,11 +49,16 @@ public final class TravelHunterClient implements ClientModInitializer {
             highlighter.endGuidance();
             controller.resetClientSession();
         });
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            controller.recordBlockInteraction(world, hitResult);
+            return ActionResult.PASS;
+        });
         registerScreenKeyHandler();
         registerClientCommand();
     }
 
     private void onEndTick(MinecraftClient client) {
+        controller.onClientTick();
         while (openKey.wasPressed()) {
             if (client.currentScreen == null) {
                 controller.scanInventory();
@@ -62,6 +69,7 @@ public final class TravelHunterClient implements ClientModInitializer {
 
     private void registerScreenKeyHandler() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof HandledScreen<?> handled) controller.observeHandledScreen(handled);
             highlighter.attach(screen);
             ScreenKeyboardEvents.allowKeyPress(screen).register((current, keyCode, scanCode, modifiers) -> {
                 if (!openKey.matchesKey(keyCode, scanCode)) return true;

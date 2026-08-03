@@ -45,8 +45,7 @@ public final class AccessoryCalculator {
                 case SWORD_FINAL_DAMAGE -> swordFinal += affix.value();
                 case BOW_EXTRA_DAMAGE -> bowExtra += affix.value();
                 case SWORD_EXTRA_DAMAGE -> swordExtra += affix.value();
-                case DAMAGE_REDUCTION -> damageReduction += affix.value();
-                case SNEAK_SPEED, OTHER -> ignored++;
+                case OTHER -> ignored++;
             }
         }
 

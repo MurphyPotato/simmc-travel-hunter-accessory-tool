@@ -136,7 +136,7 @@ public final class AccessoryScoringAndStabilityTest {
     void oppositeWeaponAndNonDamageAffixesScoreZero() {
         AccessoryRecord candidate = item("bow-only", AccessorySlot.MAIN_RING,
             stat(AffixStat.BOW_EXTRA_DAMAGE, 20),
-            stat(AffixStat.DAMAGE_REDUCTION, 2.5),
+            stat(AffixStat.OTHER, 2.5),
             stat(AffixStat.OTHER, 1));
         AccessoryScore sword = AccessoryScorer.score(candidate, set(candidate), 10, WeaponMode.SWORD);
         assertEquals(0, sword.totalScore(), TOLERANCE);
@@ -208,6 +208,7 @@ public final class AccessoryScoringAndStabilityTest {
     }
 
     private static AffixRecord stat(AffixStat stat, double value) {
-        return new AffixRecord(java.util.UUID.randomUUID().toString(), stat, value, stat.label(), "", "");
+        return new AffixRecord(java.util.UUID.randomUUID().toString(), stat, value,
+            com.murphypotato.simmc.travelhunter.domain.AffixUnit.NONE, stat.label(), "", "");
     }
 }

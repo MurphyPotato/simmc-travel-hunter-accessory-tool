@@ -5,6 +5,7 @@ import com.murphypotato.simmc.travelhunter.domain.AccessoryRecord;
 import com.murphypotato.simmc.travelhunter.domain.AccessorySlot;
 import com.murphypotato.simmc.travelhunter.domain.AffixRecord;
 import com.murphypotato.simmc.travelhunter.domain.AffixStat;
+import com.murphypotato.simmc.travelhunter.domain.AffixUnit;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -145,7 +146,7 @@ public final class AccessoryEditorScreen extends Screen {
         TextFieldWidget value = new TextFieldWidget(textRenderer, margin + statWidth + labelWidth + 8, y, valueWidth, 20, Text.literal("词条值"));
         value.setMaxLength(20);
         value.setText(draft.valueText);
-        value.setTextPredicate(text -> text.isEmpty() || text.matches("\\+?[0-9]*(?:\\.[0-9]*)?"));
+        value.setTextPredicate(text -> text.isEmpty() || text.matches("\\+?[0-9]*(?:\\.[0-9]*)?%?"));
         value.setChangedListener(text -> draft.valueText = text);
         value.setEditableColor(draft.stat.combat() ? UiColors.PRIMARY : UiColors.DIM);
         value.setUneditableColor(UiColors.DIM);
@@ -184,17 +185,19 @@ public final class AccessoryEditorScreen extends Screen {
         List<AffixRecord> parsedAffixes = new ArrayList<>();
         for (int index = 0; index < affixes.size(); index++) {
             AffixDraft draft = affixes.get(index);
+            String token = draft.valueText.startsWith("+") ? draft.valueText.substring(1) : draft.valueText;
+            AffixUnit unit = token.endsWith("%") ? AffixUnit.PERCENT : AffixUnit.NONE;
+            if (unit == AffixUnit.PERCENT) token = token.substring(0, token.length() - 1);
             double value;
             try {
-                String numeric = draft.valueText.startsWith("+") ? draft.valueText.substring(1) : draft.valueText;
-                value = Double.parseDouble(numeric);
+                value = Double.parseDouble(token);
             } catch (NumberFormatException error) {
                 errorMessage = "第 " + (index + 1) + " 条词条数值无效";
                 return;
             }
             String label = draft.label.strip();
             if (label.isEmpty()) label = draft.stat.label();
-            parsedAffixes.add(new AffixRecord(draft.id, draft.stat, value, label, draft.rawText, ""));
+            parsedAffixes.add(new AffixRecord(draft.id, draft.stat, value, unit, label, draft.rawText, ""));
         }
 
         AccessoryRecord edited = original.withEditedFields(name, slot, quality, level, parsedAffixes);
@@ -405,7 +408,7 @@ public final class AccessoryEditorScreen extends Screen {
             this.rawText = source.rawText();
             this.stat = source.stat();
             this.label = source.label();
-            this.valueText = "+" + format(source.value());
+            this.valueText = source.valueText();
         }
 
         private AffixDraft(String id, AffixStat stat, String label, String valueText, String rawText) {
@@ -417,7 +420,7 @@ public final class AccessoryEditorScreen extends Screen {
         }
 
         private static AffixDraft empty() {
-            return new AffixDraft(UUID.randomUUID().toString(), AffixStat.OTHER, "原版/其他词条", "+0", "");
+            return new AffixDraft(UUID.randomUUID().toString(), AffixStat.OTHER, "非伤害类词条", "+0", "");
         }
     }
 

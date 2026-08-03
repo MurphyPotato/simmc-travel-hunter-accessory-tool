@@ -177,7 +177,7 @@ public final class VolatilityHelpScreen extends Screen {
             case SWORD_FINAL_DAMAGE -> "剑最终伤害";
             case BOW_EXTRA_DAMAGE -> "弓额外伤害";
             case SWORD_EXTRA_DAMAGE -> "剑额外伤害";
-            case DAMAGE_REDUCTION, SNEAK_SPEED, OTHER -> stat.label();
+            case OTHER -> stat.label();
         };
     }
 

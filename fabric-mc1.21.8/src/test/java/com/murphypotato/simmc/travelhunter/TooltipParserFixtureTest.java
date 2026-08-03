@@ -35,7 +35,7 @@ public final class TooltipParserFixtureTest {
     }
 
     @Test
-    void numericGrammarAcceptsOnlyPlusDigitsAndDot() {
+    void numericGrammarAcceptsPlusDigitsDotAndOptionalTrailingPercent() {
         JsonObject grammar = root.getAsJsonObject("numericGrammar");
         for (JsonElement value : grammar.getAsJsonArray("accepted")) {
             assertTrue(TooltipParser.isValidNumericValue(value.getAsString()), value.getAsString());
@@ -43,6 +43,43 @@ public final class TooltipParserFixtureTest {
         for (JsonElement value : grammar.getAsJsonArray("rejected")) {
             assertFalse(TooltipParser.isValidNumericValue(value.getAsString()), value.getAsString());
         }
+    }
+
+    @Test
+    void nonFiniteNumericTextCannotBeSilentlyStoredAsZero() {
+        String huge = "9".repeat(400);
+        ParseResult parsed = PARSER.parse(
+            List.of("精良饰品『主戒指』 +3", "速度 +" + huge + "%"),
+            "minecraft:paper",
+            source(),
+            false
+        );
+
+        assertFalse(parsed.accepted());
+        assertTrue(parsed.reasons().contains("invalid-affix-value"));
+        assertTrue(parsed.accessory().affixes().isEmpty());
+    }
+
+    @Test
+    void percentAttributesAreStructuredAndCountTowardDivineLevelEight() {
+        ParseResult result = PARSER.parse(List.of(
+            "神铸指环『副戒指』 +8",
+            "速度 +1.00%",
+            "『方块交互距离』 +0.24%",
+            "+2.50% 跳跃速度",
+            "旅猎暴击效果 +0.28"
+        ), "minecraft:flow_banner_pattern", source(), false);
+
+        assertTrue(result.accepted());
+        assertEquals(4, result.accessory().affixes().size());
+        assertEquals(AffixStat.OTHER, result.accessory().affixes().getFirst().stat());
+        assertEquals(com.murphypotato.simmc.travelhunter.domain.AffixUnit.PERCENT,
+            result.accessory().affixes().getFirst().unit());
+        assertEquals(com.murphypotato.simmc.travelhunter.domain.AffixUnit.PERCENT,
+            result.accessory().affixes().get(1).unit());
+        assertEquals(com.murphypotato.simmc.travelhunter.domain.AffixUnit.PERCENT,
+            result.accessory().affixes().get(2).unit());
+        assertEquals("速度 +1%", result.accessory().affixes().getFirst().displayText());
     }
 
     @Test

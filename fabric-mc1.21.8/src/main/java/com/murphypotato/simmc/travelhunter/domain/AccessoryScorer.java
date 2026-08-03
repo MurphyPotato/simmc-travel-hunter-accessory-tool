@@ -119,7 +119,7 @@ public final class AccessoryScorer {
             case HUNTER_DAMAGE_MULTIPLIER, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE -> true;
             case BOW_MASTERY_MULTIPLIER, BOW_FINAL_DAMAGE, BOW_EXTRA_DAMAGE -> weapon == WeaponMode.BOW;
             case SWORD_MASTERY_MULTIPLIER, SWORD_FINAL_DAMAGE, SWORD_EXTRA_DAMAGE -> weapon == WeaponMode.SWORD;
-            case DAMAGE_REDUCTION, SNEAK_SPEED, OTHER -> false;
+            case OTHER -> false;
         };
     }
 

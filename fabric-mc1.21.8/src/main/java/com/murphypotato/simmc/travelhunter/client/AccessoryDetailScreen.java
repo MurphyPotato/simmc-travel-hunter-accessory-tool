@@ -60,9 +60,11 @@ public final class AccessoryDetailScreen extends Screen {
         ItemStack stack = controller.displayStack(accessory);
         if (!stack.isEmpty()) {
             context.drawItem(stack, MARGIN, 48);
-            if (mouseX >= MARGIN && mouseX < MARGIN + 18 && mouseY >= 48 && mouseY < 66) hoveredStack = stack;
+            if (!controller.iconPending(accessory)
+                && mouseX >= MARGIN && mouseX < MARGIN + 18 && mouseY >= 48 && mouseY < 66) hoveredStack = stack;
         }
-        String identity = accessory.name() + " · " + accessory.quality().label() + " · "
+        String identity = accessory.name() + (controller.iconPending(accessory) ? " [图标待刷新]" : "")
+            + " · " + accessory.quality().label() + " · "
             + accessory.slot().label() + " · +" + accessory.level();
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(identity, width - 48), 34, 48, UiColors.PRIMARY);
         context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(controller.sourceLabel(accessory), width - 48), 34, 61, UiColors.MUTED);
@@ -123,7 +125,7 @@ public final class AccessoryDetailScreen extends Screen {
             boolean opposite = mode != null && affix.stat().combat() && !effective;
             int color = effective ? UiColors.PRIMARY : opposite ? UiColors.MUTED : UiColors.DIM;
             String state = effective ? "计入伤害" : opposite ? "本模式不计" : "非伤害词条";
-            addWrapped(lines, affix.label() + " +" + format(affix.value()), color);
+            addWrapped(lines, affix.displayText(), color);
             addWrapped(lines, "状态：" + state, color);
         }
         return lines;
