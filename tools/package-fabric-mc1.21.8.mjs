@@ -4,7 +4,7 @@ import { basename, resolve } from "node:path";
 import { fabricProject, repositoryRoot, runFabricGradle } from "./run-fabric-gradle.mjs";
 import { verifyFabricJar } from "./verify-fabric-rc.mjs";
 
-const releaseName = "travel-hunter-accessory-tool-v5-fabric-mc1.21.8.jar";
+const releaseName = "travel-hunter-accessory-tool-v6-fabric-mc1.21.8.jar";
 const releaseDirectory = resolve(repositoryRoot, "release");
 const outputJar = resolve(releaseDirectory, releaseName);
 const outputChecksum = `${outputJar}.sha256`;

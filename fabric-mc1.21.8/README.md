@@ -1,4 +1,4 @@
-# 旅行猎手饰品工具 v5 Fabric 1.21.8
+# 旅行猎手饰品工具 v6 Fabric 1.21.8
 
 仅客户端运行的 Minecraft Fabric 模组。它直接读取客户端当前可见的 `ItemStack` tooltip，不使用截图、OCR、浏览器或 WebView，也不向 simMC 服务端或外部服务器发送自定义请求。
 
@@ -11,7 +11,7 @@
 
 ## 安装
 
-1. 下载 [正式版 JAR](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v5-fabric-mc1.21.8/travel-hunter-accessory-tool-v5-fabric-mc1.21.8.jar)。
+1. 下载 [正式版 JAR](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/releases/download/v6-fabric-mc1.21.8/travel-hunter-accessory-tool-v6-fabric-mc1.21.8.jar)。
 2. 将 JAR 放入对应游戏实例的 `.minecraft/mods/` 文件夹。
 3. 启动游戏后，可在 Minecraft 原生“选项 -> 控制 -> 按键绑定”中修改打开工具的按键。
 
@@ -37,7 +37,7 @@
 .minecraft/config/simmc-travel-hunter-accessory-tool/accessories-v5-fabric.json
 ```
 
-模组保存结构化饰品字段、物品注册 ID、白名单图标组件、来源提示、`alwaysReview` 设置和可选容器坐标。不保存完整 tooltip、完整 `ItemStack`、NBT、服务器地址、玩家名或 UUID。
+模组保存结构化饰品字段、物品注册 ID、白名单图标组件、来源提示、`alwaysReview` 设置和可选容器坐标。不保存完整 tooltip、完整 `ItemStack`、NBT、服务器地址、玩家名或 UUID。v6 继续读取既有 `accessories-v5-fabric.json`，升级不会建立空库或丢弃已保存饰品。
 
 容器位置记录默认开启，可在“关于与反馈”中关闭或清除。服务器范围使用本机随机盐生成的哈希，不保存原始服务器地址。写入使用临时文件和原子替换；如果 JSON 损坏，玩家确认前不会覆盖原文件。
 

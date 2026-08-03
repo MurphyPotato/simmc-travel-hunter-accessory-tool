@@ -29,6 +29,8 @@ The isolated `fabric-mc1.21.8-rc7` branch adds structured percent units, safe ic
 
 The `fabric-mc1.21.8` branch promotes the player-validated RC7 source to the formal `5.0.0-fabric` release without changing calculation, parsing, storage, privacy, or container-guidance behavior. The formal JAR is rebuilt from source without an `-rc` suffix; RC1-RC7 remain available as immutable development records.
 
+Fabric v6 changes only the public major version, embedded mod metadata and artifact naming to distinguish the native mod from Windows/Android v5. It keeps the RC7 behavior and the existing `accessories-v5-fabric.json` storage unchanged; the short-lived Fabric v5 release remains available as a superseded archive.
+
 v5 Windows and Android use separate storage locations but the same `travel-hunter-accessory-tool:v5/accessories` schema. Neither platform migrates v4 data.
 
 The original v1/v2 source referenced local tooltip screenshots for example buttons. Those screenshots are intentionally absent from the public source archive. Generated web assets, APKs, Gradle caches, SDK paths, OCR binaries, release keystores and passwords are excluded because they are build outputs or machine-local secrets.

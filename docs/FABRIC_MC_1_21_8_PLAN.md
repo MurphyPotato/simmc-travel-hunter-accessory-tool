@@ -94,7 +94,7 @@ schema 使用 `travel-hunter-accessory-tool:v5-fabric-mc1.21.8/accessories`。�
 通过实测后的文件名：
 
 ```text
-travel-hunter-accessory-tool-v5-fabric-mc1.21.8.jar
+travel-hunter-accessory-tool-v6-fabric-mc1.21.8.jar
 ```
 
 该 JAR 可追加到 v5 Release，但必须新增 Release 说明与 SHA-256，不得替换已经发布的 Windows ZIP 或 Android APK。

@@ -1,11 +1,11 @@
-# Fabric v5 for Minecraft 1.21.8
+# Fabric v6 for Minecraft 1.21.8
 
-正式版本：`5.0.0-fabric`
+正式版本：`6.0.0-fabric`
 
 发布文件：
 
 ```text
-travel-hunter-accessory-tool-v5-fabric-mc1.21.8.jar
+travel-hunter-accessory-tool-v6-fabric-mc1.21.8.jar
 ```
 
 ## 安装
@@ -36,7 +36,7 @@ travel-hunter-accessory-tool-v5-fabric-mc1.21.8.jar
 - Fabric Loader 0.17.3 与 0.19.3：干净测试和构建通过。
 - 网页回归：68/68 通过；TypeScript 检查通过。
 - JAR 审计：仅客户端入口，1 个只读 Accessor Mixin，无禁止的联网或遥测符号。
-- 正式 JAR 大小：246353 字节。
-- SHA-256：`c114a168ede1a1012d14a22535bc8ef80ab421f5dcab08a655ea32de5c137368`。
+- 正式 JAR 大小：246352 字节。
+- SHA-256：`377ba1bfb878bc61ae8b68847f9912d461b66aaf4492965b21a3483bd2253cb0`。
 
 问题反馈：[GitHub Issues](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues)

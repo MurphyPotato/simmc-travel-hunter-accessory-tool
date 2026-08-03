@@ -39,6 +39,6 @@ travel-hunter-accessory-tool-v5-fabric-mc1.21.8-rc7.jar
 - JAR 审计：111 个条目、仅客户端入口、主键盘数字行 `0`、1 个只读 Accessor Mixin、0 个禁止联网/遥测符号。
 - 本地候选大小：246364 字节。
 - SHA-256：`5757842a71bfbcd0bc56b518959a5b0b5b4a857c4d5c7417ff0399117841ea60`。
-- 玩家实测未发现重大问题，RC7 已作为正式 Fabric v5 的来源候选；RC7 自身仍以独立 Prerelease 留档。
+- 玩家实测未发现重大问题，RC7 是正式 Fabric v6 的来源候选；RC7 自身仍以独立 Prerelease 留档。
 
 反馈请提交到 [GitHub Issues](https://github.com/MurphyPotato/simmc-travel-hunter-accessory-tool/issues)。

@@ -41,7 +41,7 @@ export function verifyFabricJar(jarPath) {
     execFileSync(jarExecutable, ["xf", absoluteJar], { cwd: temporary, stdio: "ignore" });
     const metadata = JSON.parse(readFileSync(join(temporary, "fabric.mod.json"), "utf8"));
     if (metadata.environment !== "client") throw new Error("fabric.mod.json 必须声明 environment=client");
-    if (metadata.version !== "5.0.0-fabric") throw new Error(`Fabric 正式版版本号不正确: ${metadata.version}`);
+    if (metadata.version !== "6.0.0-fabric") throw new Error(`Fabric 正式版版本号不正确: ${metadata.version}`);
     if (!metadata.entrypoints?.client || Object.keys(metadata.entrypoints).some((key) => key !== "client")) {
       throw new Error("fabric.mod.json 只能包含 client 入口");
     }
