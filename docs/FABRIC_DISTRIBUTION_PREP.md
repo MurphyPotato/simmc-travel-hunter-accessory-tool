@@ -31,9 +31,9 @@
 6. CurseForge 文件类型先使用 Beta；实机通过后正式 JAR 使用 Release。
 7. 两个平台的版本号、更新日志、依赖范围、源提交和 SHA-256 保持一致。
 
-## 当前候选版转正策略
+## 正式版状态与后续发布
 
-- RC7 仅作为 GitHub Prerelease 供较大规模内部测试，不标记 Latest；RC1-RC6 继续作为独立开发证据保留。
-- 玩家确认当前候选版实机通过后，从同一已验证源码重新生成无 `-rc` 后缀的正式 JAR，使用 `v5-fabric-mc1.21.8` 标签发布；不直接改名复用候选文件。
-- 正式 MOD 发布后，仓库和工具组 README 将 Fabric MOD 调整为推荐入口；Windows/Android 网页版 v5 保留为稳定存档和兼容下载，不删除历史 Release。
+- RC7 的源码、标签、JAR 和校验值继续作为独立开发记录保留，不替换 RC1-RC6 资产。
+- 正式版从同一已验证源码重新构建为 `travel-hunter-accessory-tool-v5-fabric-mc1.21.8.jar`，标签为 `v5-fabric-mc1.21.8`，不是直接改名复用候选文件。
+- 仓库和工具组 README 将 Fabric MOD 作为推荐入口；Windows/Android 网页版 v5 保留为稳定存档和兼容下载，不删除历史 Release。
 - 后续功能开发以 MOD 为主。网页版仅处理必要的安全或兼容问题，任何变更仍使用独立新版本号并保留旧版本。

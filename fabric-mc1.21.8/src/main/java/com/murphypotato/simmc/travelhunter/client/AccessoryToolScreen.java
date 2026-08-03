@@ -47,7 +47,7 @@ public final class AccessoryToolScreen extends Screen {
     private ItemStack hoveredStack = ItemStack.EMPTY;
 
     public AccessoryToolScreen(ClientAccessoryController controller, ToolSession session) {
-        super(Text.literal("旅行猎手饰品工具 v5 Fabric RC7"));
+        super(Text.literal("旅行猎手饰品工具 v5 Fabric"));
         this.controller = controller;
         this.session = session;
         session.initializeView(controller.storageCorrupted() || !controller.reviewQueue().isEmpty());

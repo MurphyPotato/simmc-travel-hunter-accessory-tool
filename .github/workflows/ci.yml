@@ -37,4 +37,4 @@ jobs:
       - run: npm run build:android:v4
       - run: npm run build:android:v5
       - run: node tools/verify-android-v5-source.mjs
-      - run: npm run package:fabric:mc1.21.8:rc
+      - run: npm run package:fabric:mc1.21.8

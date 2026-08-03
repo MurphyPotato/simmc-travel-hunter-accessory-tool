@@ -27,6 +27,8 @@ The isolated `fabric-mc1.21.8-rc6` branch requires an explicit accessory slot ma
 
 The isolated `fabric-mc1.21.8-rc7` branch adds structured percent units, safe icon snapshots for cross-subserver rendering, optional salted local container coordinates, and per-record recent-source verification. It replaces append-only source labels, adds explicit duplicate-source confirmation, and centers the guidance text independently from its stop button. RC1-RC6 remain unchanged.
 
+The `fabric-mc1.21.8` branch promotes the player-validated RC7 source to the formal `5.0.0-fabric` release without changing calculation, parsing, storage, privacy, or container-guidance behavior. The formal JAR is rebuilt from source without an `-rc` suffix; RC1-RC7 remain available as immutable development records.
+
 v5 Windows and Android use separate storage locations but the same `travel-hunter-accessory-tool:v5/accessories` schema. Neither platform migrates v4 data.
 
 The original v1/v2 source referenced local tooltip screenshots for example buttons. Those screenshots are intentionally absent from the public source archive. Generated web assets, APKs, Gradle caches, SDK paths, OCR binaries, release keystores and passwords are excluded because they are build outputs or machine-local secrets.

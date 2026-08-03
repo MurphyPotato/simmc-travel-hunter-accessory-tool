@@ -147,7 +147,7 @@ public final class AccessoryStorage {
         if (store.accessories().size() > 10000) throw new IllegalArgumentException("饰品数量异常");
         for (AccessoryRecord accessory : store.accessories()) validate(accessory);
         if (store.extensions().version() != 1 || store.extensions().metadata().size() > 10000) {
-            throw new IllegalArgumentException("RC7 扩展数据无效");
+            throw new IllegalArgumentException("Fabric 扩展数据无效");
         }
         for (Map.Entry<String, AccessoryMetadata> entry : store.extensions().metadata().entrySet()) {
             if (entry.getKey() == null || entry.getKey().length() > 200 || entry.getValue() == null) {
